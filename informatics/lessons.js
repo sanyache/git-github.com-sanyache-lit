@@ -40,6 +40,13 @@ window.LESSONS = {
       title: "Таємниця циклу while",
       desc: "Місія з 6 локацій: цикл while, break і continue, фінальна гра «Відгадай число».",
       file: "python/games/while-intro/index.html"
+    },
+    {
+      id: "py-sorting-test",
+      type: "game",
+      title: "Тест: алгоритми сортування",
+      desc: "15 завдань про Bubble sort, Selection sort та Insertion sort: теорія, трасування, код Python, порівняння. Результат одразу на екрані й надсилається вчителю.",
+      file: "python/games/sorting-test.html"
     }
     // Приклад:
     // { id: "py-bubble", type: "visual", title: "Сортування бульбашкою", desc: "Покрокова робота алгоритму", file: "python/visual/bubble-sort.html" },
