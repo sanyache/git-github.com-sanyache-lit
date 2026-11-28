@@ -170,6 +170,7 @@ ul.plain{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:4px
 </header>
 <main class="wrap" id="app"></main>
 
+<script src="../../results-config.js"></script>
 <script>
 (() => {
 "use strict";
@@ -625,7 +626,34 @@ function renderBlockDone(){
 function finish(){
   S.finished=Date.now(); S.screen="results";
   S.total=Q.reduce((s,q)=>s+award(q,S.answers[q.id]),0);
+  S.send = window.RESULTS_URL ? "sending" : null;
   save(); render();
+  sendResult();
+}
+
+/* Надсилання результату в Google-таблицю (адреса — у informatics/results-config.js) */
+async function sendResult(){
+  if(!window.RESULTS_URL || !S || !S.finished) return;
+  const st=S; st.send="sending"; save(); showSend();
+  const data={ test:"Тест з динамічного програмування (C++)", name:st.name, cls:st.cls,
+    variant:`${st.seed} (${st.mode==="control"?"контроль":"тренування"})`,
+    blocks:BLOCKS.map(b=>({title:`${b.id}. ${b.title}`, got:blockScore(b.id).got})).concat([{title:"Оцінка (12-бальна)", got:gradeOf(st.total)}]),
+    total:st.total, max:100, startedAt:new Date(st.started).toISOString(), finishedAt:new Date(st.finished).toISOString() };
+  const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),15000);
+  try{
+    await fetch(window.RESULTS_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data),signal:ctrl.signal});
+    st.send="ok";
+  }catch(e){ st.send="fail"; }
+  finally{ clearTimeout(t); }
+  if(S===st){ save(); showSend(); }
+}
+function showSend(){
+  const el=$("#sendStatus"); if(!el) return;
+  const m={ sending:"Надсилаємо результат учителю…", ok:"✓ Результат надіслано вчителю.",
+    fail:"Не вдалося надіслати результат. Перевірте інтернет і спробуйте ще раз або надішліть учителю рядок нижче." }[S.send];
+  el.hidden=!m; el.textContent=m||"";
+  el.style.color = S.send==="ok" ? "var(--good)" : S.send==="fail" ? "var(--bad)" : "";
+  const b=$("#resend"); if(b) b.hidden = S.send!=="fail";
 }
 
 function checksum(str){ let h=2166136261; for(const ch of str){ h^=ch.codePointAt(0); h=Math.imul(h,16777619); } return (h>>>0).toString(36).toUpperCase().slice(0,5); }
@@ -651,6 +679,8 @@ function renderResults(){
       <div><div class="big">${fmtPts(total)}</div><div class="muted">балів зі 100</div></div>
       <div><div class="grade">${grade}</div><div class="muted">за 12-бальною шкалою</div></div>
     </div>
+    <p class="note" id="sendStatus" role="status" hidden></p>
+    <div class="actions" style="justify-content:flex-start"><button class="btn small" id="resend" hidden>Надіслати ще раз</button></div>
     <div class="panel stack">
       <h3>Надішліть цей рядок учителю</h3>
       <div class="codebox" id="code">${esc(code)}</div>
@@ -676,6 +706,8 @@ function renderResults(){
     const fallback=()=>{ const r=document.createRange(); r.selectNodeContents($("#code")); const s=getSelection(); s.removeAllRanges(); s.addRange(r); $("#copied").textContent="Текст виділено — скопіюйте вручну"; };
     try{ navigator.clipboard.writeText(code).then(ok, fallback); }catch(e){ fallback(); }
   };
+  $("#resend").onclick=sendResult;
+  showSend();
   let sure=false;
   $("#again").onclick=e=>{ if(!sure){ sure=true; e.target.textContent="Точно? Результат на цьому пристрої зникне"; return; } store.clear(); S=null; Q=[]; render(); };
 }
