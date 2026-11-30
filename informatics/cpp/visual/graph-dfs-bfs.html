@@ -1,0 +1,702 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Обхід графа DFS і BFS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Unbounded:wght@600;700&display=swap">
+<style>
+/* Layout: lecture board. Graph and visited[] on the left, the stack/queue and the C++ code on the right;
+   a sticky step dock at the bottom keeps the explanation and controls in reach on a phone. */
+:root{
+  --bg:#edf1f5; --surface:#ffffff; --surface-2:#f5f7fa; --ink:#16202b; --muted:#5a6878;
+  --line:#d3dbe3; --line-strong:#9aa7b4;
+  --dfs:#c2410c; --dfs-soft:#fde4d4; --bfs:#0b7285; --bfs-soft:#d2eef3; --on-acc:#ffffff;
+  --check:#b7791f; --check-soft:#fbeccc; --ok:#1f7a45; --ok-soft:#dcf1e3;
+  --kw:#8b3fd1; --ty:#0b6bb8; --cm:#7a8794; --nu:#b4530a;
+  --done-fill:#16202b; --done-ink:#ffffff;
+  --shadow:0 -6px 24px rgba(22,32,43,.08);
+  --f-display:"Unbounded","IBM Plex Sans",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --acc:var(--dfs); --acc-soft:var(--dfs-soft);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e131a; --surface:#161e28; --surface-2:#1c2632; --ink:#e4eaf1; --muted:#95a3b3;
+    --line:#2a3644; --line-strong:#4d5b6b;
+    --dfs:#ff8f57; --dfs-soft:#47220f; --bfs:#3cc3dc; --bfs-soft:#0d3a45; --on-acc:#0e131a;
+    --check:#f2c14e; --check-soft:#3d3110; --ok:#5fd08e; --ok-soft:#123622;
+    --kw:#c79bff; --ty:#6cb6ff; --cm:#7d8a98; --nu:#ffad6b;
+    --done-fill:#e4eaf1; --done-ink:#0e131a; --shadow:0 -6px 24px rgba(0,0,0,.4);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e131a; --surface:#161e28; --surface-2:#1c2632; --ink:#e4eaf1; --muted:#95a3b3;
+  --line:#2a3644; --line-strong:#4d5b6b;
+  --dfs:#ff8f57; --dfs-soft:#47220f; --bfs:#3cc3dc; --bfs-soft:#0d3a45; --on-acc:#0e131a;
+  --check:#f2c14e; --check-soft:#3d3110; --ok:#5fd08e; --ok-soft:#123622;
+  --kw:#c79bff; --ty:#6cb6ff; --cm:#7d8a98; --nu:#ffad6b;
+  --done-fill:#e4eaf1; --done-ink:#0e131a; --shadow:0 -6px 24px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+body.mode-dfs{--acc:var(--dfs);--acc-soft:var(--dfs-soft)}
+body.mode-bfs{--acc:var(--bfs);--acc-soft:var(--bfs-soft)}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+code,.mono{font-family:var(--f-mono)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main.wrap{padding-block:20px 24px}
+
+/* header */
+.top{display:flex;flex-direction:column;gap:14px;margin-bottom:16px}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(21px,3.6vw,30px);line-height:1.15;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1 .acc{color:var(--acc);transition:color .3s}
+.lede{margin:0;color:var(--muted);max-width:68ch}
+.pickers{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.seg{display:flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:5px;flex:1 1 320px;max-width:460px}
+.seg button{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;border-radius:10px;padding:8px 12px;background:transparent;color:var(--ink);cursor:pointer;font:inherit;text-align:left;min-height:52px;transition:background .2s,color .2s}
+.seg button b{font-family:var(--f-mono);font-size:17px;font-weight:600;letter-spacing:.02em}
+.seg button span{font-size:12.5px;color:var(--muted)}
+.seg button:hover{background:var(--surface-2)}
+.seg button[aria-pressed="true"].b-dfs{background:var(--dfs);color:var(--on-acc)}
+.seg button[aria-pressed="true"].b-bfs{background:var(--bfs);color:var(--on-acc)}
+.seg button[aria-pressed="true"] span{color:inherit;opacity:.85}
+.starts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.starts .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:4px}
+.starts button{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line-strong);background:var(--surface);color:var(--ink);font:600 14px var(--f-mono);cursor:pointer}
+.starts button[aria-pressed="true"]{border-color:var(--acc);background:var(--acc-soft);color:var(--ink);box-shadow:0 0 0 2px var(--acc) inset}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* layout */
+.layout{display:flex;flex-direction:column;gap:14px}
+.col{display:contents}
+.p-graph{order:1}.p-struct{order:2}.p-visited{order:3}.p-code{order:4}.p-adj{order:5}
+@media (min-width:900px){
+  .layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}
+  .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.card-h h2{margin:0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.hint{font-size:12.5px;color:var(--muted)}
+
+/* graph */
+#graph{display:block;width:100%;height:auto;max-height:340px;touch-action:manipulation}
+.edge{stroke:var(--line-strong);stroke-width:2;transition:stroke .25s,stroke-width .25s}
+.edge.tree{stroke:var(--acc);stroke-width:4}
+.edge.check{stroke:var(--check);stroke-width:4.5;stroke-dasharray:7 5}
+.node{cursor:pointer}
+.node .body{fill:var(--surface);stroke:var(--line-strong);stroke-width:2;transition:fill .25s,stroke .25s}
+.node .num{font:600 16px var(--f-mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:fill .25s}
+.node .ring{fill:none;stroke:var(--check);stroke-width:3;opacity:0;transition:opacity .2s}
+.node .startring{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:2 3;opacity:0}
+.node.start .startring{opacity:1}
+.node.marked .body{fill:var(--acc-soft);stroke:var(--acc)}
+.node.current .body{fill:var(--acc);stroke:var(--acc)}
+.node.current .num{fill:var(--on-acc)}
+.node.done .body{fill:var(--done-fill);stroke:var(--done-fill)}
+.node.done .num{fill:var(--done-ink)}
+.node.checking .ring{opacity:1}
+.badge{opacity:0;transition:opacity .25s}
+.badge circle{fill:var(--surface);stroke:var(--ink);stroke-width:1.2}
+.badge text{font:600 10px var(--f-mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.badge.on{opacity:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:50%;border:2px solid var(--line-strong);background:var(--surface);flex:none}
+.sw.marked{background:var(--acc-soft);border-color:var(--acc)}
+.sw.current{background:var(--acc);border-color:var(--acc)}
+.sw.done{background:var(--done-fill);border-color:var(--done-fill)}
+.sw.check{border-radius:2px;height:4px;width:16px;border:0;background:repeating-linear-gradient(90deg,var(--check) 0 5px,transparent 5px 8px)}
+.sw.tree{border-radius:2px;height:4px;width:16px;border:0;background:var(--acc)}
+
+/* structure */
+.op{font:500 13px var(--f-mono);padding:3px 9px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);min-height:26px;display:inline-flex;align-items:center;transition:background .2s,color .2s}
+.op.push{background:var(--acc-soft);border-color:var(--acc);color:var(--ink)}
+.op.pop{background:var(--check-soft);border-color:var(--check);color:var(--ink)}
+.struct-title{display:flex;align-items:baseline;gap:8px}
+.struct-title strong{font-family:var(--f-display);font-weight:600;font-size:17px;color:var(--acc)}
+.struct-title em{font-style:normal;font:500 12px var(--f-mono);color:var(--muted)}
+.struct-body{display:flex;gap:18px}
+.mode-dfs .struct-body{flex-direction:row;align-items:stretch}
+.mode-bfs .struct-body{flex-direction:column}
+.cwrap{display:flex;flex-direction:column;gap:4px;flex:none}
+.cbox{position:relative;border:2.5px solid var(--acc);transition:border-color .3s}
+.ctrack{display:flex;gap:6px}
+.item{font:600 16px var(--f-mono);display:flex;align-items:center;justify-content:center;border:1.5px solid var(--acc);background:var(--acc-soft);color:var(--ink);border-radius:7px;flex:none;transition:background .2s,color .2s}
+.item.peek{background:var(--acc);color:var(--on-acc)}
+.item.ghost{position:absolute;margin:0;pointer-events:none}
+.cempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12.5px;pointer-events:none}
+.clabel{font:500 11.5px var(--f-mono);color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.clabel b{color:var(--acc);font-weight:600}
+/* stack: open at the top */
+.mode-dfs .cwrap{width:104px}
+.mode-dfs .cbox{border-top:0;border-radius:0 0 12px 12px;min-height:236px;padding:8px;display:flex;flex-direction:column;justify-content:flex-end}
+.mode-dfs .ctrack{flex-direction:column-reverse}
+.mode-dfs .item{height:36px;width:100%}
+.mode-dfs .clabel{justify-content:center}
+/* queue: open at both ends */
+.mode-bfs .cbox{border-left:0;border-right:0;min-height:62px;padding:9px 4px;overflow:visible}
+.mode-bfs .item{width:40px;height:40px}
+.vars{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1}
+.mode-bfs .vars{flex-direction:row;flex-wrap:wrap;gap:10px 22px}
+.var{font:500 14px var(--f-mono);display:flex;gap:8px;align-items:baseline}
+.var .k{color:var(--muted)}
+.var .v{font-weight:600;min-width:1.2em}
+.out{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mode-bfs .out{flex-basis:100%}
+.out .k{font:500 13px var(--f-mono);color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font:600 13.5px var(--f-mono);min-width:28px;height:28px;padding:0 6px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--done-fill);color:var(--done-ink)}
+.chips .placeholder{font-size:12.5px;color:var(--muted)}
+.vars-group{display:flex;flex-direction:column;gap:8px}
+.mode-bfs .vars-group{flex-direction:row;gap:22px}
+
+/* visited */
+.visited{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.vc{display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:center}
+.vc .i{font:500 11.5px var(--f-mono);color:var(--muted)}
+.vc .b{font:600 12px var(--f-mono);border:1.5px solid var(--line);border-radius:6px;padding:7px 0;background:var(--surface-2);color:var(--muted);transition:background .25s,color .25s,border-color .25s}
+.vc.t .b{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.vc.probe .b{box-shadow:0 0 0 2.5px var(--check)}
+
+/* adjacency */
+.adj{display:grid;gap:4px;font-family:var(--f-mono);font-size:13.5px}
+.arow{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:7px;transition:background .2s}
+.arow .k{color:var(--muted);width:52px;flex:none}
+.arow.on{background:var(--acc-soft)}
+.arow.on .k{color:var(--ink);font-weight:600}
+.an{min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid var(--line);background:var(--surface)}
+.an.on{border-color:var(--check);background:var(--check-soft);font-weight:600;box-shadow:0 0 0 1.5px var(--check)}
+
+/* code */
+.code{margin:0;overflow-x:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:8px 0;font:400 13px/1.62 var(--f-mono);-webkit-overflow-scrolling:touch}
+.code .ln{display:block;padding:0 14px 0 0;white-space:pre;min-width:max-content;transition:background .2s}
+.code .no{display:inline-block;width:3.2em;padding-right:1em;text-align:right;color:var(--cm);user-select:none}
+.code .ln.hl{background:var(--acc-soft);box-shadow:inset 3px 0 0 var(--acc)}
+.code .ln.hl .no{color:var(--acc);font-weight:600}
+.code .kw{color:var(--kw)}.code .ty{color:var(--ty)}.code .cm{color:var(--cm);font-style:italic}.code .nu{color:var(--nu)}
+.code .diff{text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:3px}
+a{color:var(--acc)}
+.src{font-size:12.5px;font-family:var(--f-mono)}
+
+/* compare */
+.compare{margin-top:14px}
+.cmp{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:720px){.cmp{grid-template-columns:1fr 1fr}}
+.cmp-col{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--surface-2)}
+.cmp-col.active{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.cmp-col h3{margin:0;font:600 15px var(--f-body);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.cmp-col h3 .tag{font:600 12px var(--f-mono);padding:2px 7px;border-radius:5px;color:var(--on-acc)}
+.cmp-dfs .tag{background:var(--dfs)}.cmp-bfs .tag{background:var(--bfs)}
+.cmp-col pre{margin:0;font:13px/1.6 var(--f-mono);overflow-x:auto;white-space:pre}
+.cmp-dfs mark{background:var(--dfs-soft);color:var(--ink);border-radius:3px;padding:0 2px;outline:1px solid var(--dfs)}
+.cmp-bfs mark{background:var(--bfs-soft);color:var(--ink);border-radius:3px;padding:0 2px;outline:1px solid var(--bfs)}
+.cmp-col p{margin:0;color:var(--muted);font-size:13.5px}
+.cmp-col .chip{background:var(--surface);color:var(--ink);border:1.5px solid var(--line-strong)}
+.cmp-dfs .chip{border-color:var(--dfs)}.cmp-bfs .chip{border-color:var(--bfs)}
+.cmp-note{margin:12px 0 0;color:var(--muted);font-size:13.5px;max-width:75ch}
+
+/* dock */
+.dock{position:sticky;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);box-shadow:var(--shadow);padding-bottom:env(safe-area-inset-bottom,0px)}
+.dock .wrap{padding-block:10px 12px;display:flex;flex-direction:column;gap:8px}
+.msg{display:flex;gap:10px;align-items:flex-start;min-height:46px}
+.stepno{font:600 12px var(--f-mono);color:var(--acc);background:var(--acc-soft);border-radius:6px;padding:3px 7px;white-space:nowrap;flex:none;margin-top:1px}
+.msg p{margin:0;font-size:14.5px;line-height:1.45;min-width:0}
+.msg code{font-size:13px;background:var(--surface-2);border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
+.ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btns{display:flex;gap:6px}
+.ib{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.ib:hover{border-color:var(--line-strong)}
+.ib:disabled{opacity:.4;cursor:default}
+.ib.step{width:auto;padding:0 12px;gap:6px;font:500 13px var(--f-body)}
+.ib.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);width:auto;min-width:104px;padding:0 16px;gap:7px;font:600 14px var(--f-body);border-radius:22px;margin-left:4px}
+.ib.primary.playing{background:var(--surface);color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.ib svg{width:20px;height:20px;fill:currentColor;flex:none}
+.ib.step svg{width:17px;height:17px}
+.scrub{flex:1 1 160px;display:flex;align-items:center;min-width:0}
+.scrub input{width:100%;accent-color:var(--acc);height:28px}
+.speed{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.speed select{font:inherit;font-size:13px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 8px;min-height:40px}
+@media (max-width:520px){
+  .btns{flex:1 1 100%}
+  .ib.primary{flex:1;margin-left:2px}
+  .ib.step{padding:0 10px}
+  .ctrl .scrub{flex:1 1 0}
+  .msg p{font-size:14px}
+  .code{font-size:12px}
+  .mode-dfs .cwrap{width:88px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<main class="wrap">
+  <div class="top">
+    <h1>Обхід графа: <span class="acc" id="h-struct">стек</span> визначає порядок</h1>
+    <p class="lede">Два алгоритми з лекції майже однакові. Цикл, масив <code>visited</code> і перебір сусідів збігаються, відрізняється лише контейнер для вершин. Стек дає обхід у глибину (DFS), черга дає обхід у ширину (BFS). Крокуйте програмою і стежте, як вершини входять у контейнер і виходять з нього.</p>
+    <div class="pickers">
+      <div class="seg" role="group" aria-label="Метод обходу">
+        <button type="button" class="b-dfs" id="b-dfs" aria-pressed="true"><b>DFS</b><span>у глибину · стек, LIFO</span></button>
+        <button type="button" class="b-bfs" id="b-bfs" aria-pressed="false"><b>BFS</b><span>у ширину · черга, FIFO</span></button>
+      </div>
+      <div class="starts" role="group" aria-label="Стартова вершина" id="starts"><span class="lbl">Старт</span></div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="col">
+      <section class="card p-graph" aria-label="Граф">
+        <div class="card-h"><h2>Граф · 7 вершин, 7 ребер</h2><span class="hint">Натисніть вершину, щоб почати з неї</span></div>
+        <svg id="graph" viewBox="0 0 360 268" role="img" aria-label="Неорієнтований граф з вершинами 0–6"></svg>
+        <div class="legend">
+          <span><i class="sw"></i>не відвідана</span>
+          <span><i class="sw marked"></i><b id="lg-in" style="font-weight:400">у стеку</b></span>
+          <span><i class="sw current"></i>current</span>
+          <span><i class="sw done"></i>виведена (cout)</span>
+          <span><i class="sw tree"></i>ребро відкриття</span>
+          <span><i class="sw check"></i>перевіряємо сусіда</span>
+        </div>
+      </section>
+
+      <section class="card p-visited" aria-label="Масив visited">
+        <div class="card-h"><h2>vector&lt;bool&gt; visited</h2><span class="hint">true ставиться при додаванні в контейнер</span></div>
+        <div class="visited" id="visited"></div>
+      </section>
+
+      <section class="card p-adj" aria-label="Список суміжності">
+        <div class="card-h"><h2>Список суміжності adj</h2><span class="hint">порядок, у якому for перебирає сусідів</span></div>
+        <div class="adj" id="adj"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card p-struct" aria-label="Структура даних">
+        <div class="card-h">
+          <div class="struct-title"><strong id="st-name">Стек</strong><em id="st-decl">vector&lt;int&gt; vertex_stack</em></div>
+          <span class="op" id="op">—</span>
+        </div>
+        <div class="struct-body">
+          <div class="cwrap">
+            <div class="clabel" id="lab-top"></div>
+            <div class="cbox" id="cbox"><div class="ctrack" id="ctrack"></div><div class="cempty" id="cempty">порожній</div></div>
+            <div class="clabel" id="lab-bot"></div>
+          </div>
+          <div class="vars">
+            <div class="vars-group">
+              <div class="var"><span class="k">current =</span><span class="v" id="v-cur">—</span></div>
+              <div class="var"><span class="k">vertex =</span><span class="v" id="v-vtx">—</span></div>
+              <div class="var"><span class="k" id="v-size-k">size() =</span><span class="v" id="v-size">0</span></div>
+            </div>
+            <div class="out"><span class="k">cout:</span><div class="chips" id="out"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card p-code" aria-label="Код">
+        <div class="card-h"><h2 id="code-name">dfs.cpp</h2><a class="src" id="code-link" href="https://github.com/sanyache/lecture_c/blob/main/graph/dfs.cpp" target="_blank" rel="noopener">GitHub ↗</a></div>
+        <pre class="code" id="code"></pre>
+      </section>
+    </div>
+  </div>
+
+  <section class="card compare" aria-label="Порівняння">
+    <div class="card-h"><h2>Уся різниця в двох рядках</h2><span class="hint" id="cmp-start">старт з вершини 0</span></div>
+    <div class="cmp">
+      <div class="cmp-col cmp-dfs" id="cmp-dfs">
+        <h3><span class="tag">DFS</span>стек: бере останню додану вершину</h3>
+<pre>int current = vertex_stack.<mark>back()</mark>;
+vertex_stack.<mark>pop_back()</mark>;</pre>
+        <p>Порядок обходу:</p>
+        <div class="chips" id="cmp-dfs-out"></div>
+      </div>
+      <div class="cmp-col cmp-bfs" id="cmp-bfs">
+        <h3><span class="tag">BFS</span>черга: бере найраніше додану вершину</h3>
+<pre>int current = q.<mark>front()</mark>;
+q.<mark>pop()</mark>;</pre>
+        <p>Порядок обходу:</p>
+        <div class="chips" id="cmp-bfs-out"></div>
+      </div>
+    </div>
+    <p class="cmp-note">Обидві програми однаково додають сусідів у кінець контейнера. Стек віддає першою щойно додану вершину, тому обхід іде вглиб від неї. Черга віддає ту, що чекає найдовше, тому граф обходиться шарами: старт, потім усі його сусіди, потім їхні сусіди.</p>
+  </section>
+</main>
+
+<div class="dock">
+  <div class="wrap">
+    <div class="msg"><span class="stepno" id="stepno">1/1</span><p id="msg" aria-live="polite"></p></div>
+    <div class="ctrl">
+      <div class="btns">
+        <button class="ib" id="btn-reset" type="button" aria-label="На початок" title="На початок (Home)"><svg viewBox="0 0 24 24"><path d="M12 4V1L7 5l5 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+        <button class="ib step" id="btn-prev" type="button" aria-label="Крок назад" title="Крок назад (←)"><svg viewBox="0 0 24 24"><path d="M5 5h2.5v14H5zM19 5v14l-10-7z"/></svg><span>крок</span></button>
+        <button class="ib step" id="btn-next" type="button" aria-label="Крок вперед" title="Крок вперед (→)"><span>крок</span><svg viewBox="0 0 24 24"><path d="M16.5 5H19v14h-2.5zM5 5v14l10-7z"/></svg></button>
+        <button class="ib primary" id="btn-play" type="button" aria-label="Автоматичне відтворення" title="Автоматично (пробіл)"><svg viewBox="0 0 24 24" id="play-ico"><path d="M7 4v16l13-8z"/></svg><span id="play-txt">Авто</span></button>
+      </div>
+      <label class="scrub" for="scrub"><input type="range" id="scrub" min="0" max="1" value="0" aria-label="Перейти до кроку"></label>
+      <label class="speed" for="speed">Темп
+        <select id="speed"><option value="1500">повільно</option><option value="850" selected>звичайно</option><option value="420">швидко</option></select>
+      </label>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+const $ = s => document.querySelector(s);
+const V = 7;
+const EDGES = [[0,1],[0,2],[1,3],[1,4],[1,5],[5,2],[6,2]]; // same order as add_adj calls in main()
+const POS = [[180,36],[100,120],[260,120],[38,212],[118,230],[198,212],[322,212]];
+const ADJ = Array.from({length:V},()=>[]);
+for (const [a,b] of EDGES){ ADJ[a].push(b); ADJ[b].push(a); }
+
+const CODE = {
+  dfs:{file:'dfs.cpp', url:'https://github.com/sanyache/lecture_c/blob/main/graph/dfs.cpp', first:6, src:
+`void dfs(vector<vector <int>> adj, int start){
+    vector<bool> visited (adj.size(), false);
+    vector<int> vertex_stack;
+    vertex_stack.push_back(start);
+    visited[start] = true;
+
+    while (!vertex_stack.empty()){
+        int current = vertex_stack.back();
+        cout<<current<<' ';
+        vertex_stack.pop_back();
+        for(auto vertex: adj[current]){
+            if(!visited[vertex]){
+                visited[vertex] = true;
+                vertex_stack.push_back(vertex);
+            }
+        }
+    }
+}`, diff:[13,15]},
+  bfs:{file:'bfs.cpp', url:'https://github.com/sanyache/lecture_c/blob/main/graph/bfs.cpp', first:7, src:
+`void bfs(vector<vector <int>> &adj, int start){
+    queue <int> q;
+    vector <bool> visited (adj.size(), false);
+    q.push(start);
+    visited[start] = true;
+
+    // Iterate over the queue
+    while (!q.empty()){
+        // Print vertex and delete from gead of queue
+        int current = q.front();
+        cout<<q.front()<<' ';
+        q.pop();
+        // Iterate over the vector in vector[current]
+        for(auto vertex: adj[current]){
+            if (!visited[vertex]){
+                // mark the vertex as a visited and add to the queue
+                visited[vertex] = true;
+                q.push(vertex);
+            }
+        }
+    }
+}`, diff:[16,18]}
+};
+// real line numbers of the source files on GitHub
+const LINES = {
+  dfs:{init:[7,8],pushStart:[9],markStart:[10],while:[12],take:[13],cout:[14],pop:[15],skip:[16,17],check:[16,17],mark:[18],push:[19],end:[23]},
+  bfs:{init:[8,9],pushStart:[10],markStart:[11],while:[14],take:[16],cout:[17],pop:[18],skip:[20,21],check:[20,21],mark:[23],push:[24],end:[28]}
+};
+const T = {
+  dfs:{Name:'Стек', name:'стек', decl:'vector<int> vertex_stack', acc:'у стек', gen:'зі стеку', nonEmpty:'стек не порожній', isEmpty:'стек порожній', empty:'порожній', legend:'у стеку (visited = true)',
+       push:v=>`vertex_stack.push_back(${v})`, pop:'vertex_stack.pop_back()', take:'vertex_stack.back()', size:'vertex_stack.size() ='},
+  bfs:{Name:'Черга', name:'черга', decl:'queue<int> q', acc:'у чергу', gen:'з черги', nonEmpty:'черга не порожня', isEmpty:'черга порожня', empty:'порожня', legend:'у черзі (visited = true)',
+       push:v=>`q.push(${v})`, pop:'q.pop()', take:'q.front()', size:'q.size() ='}
+};
+
+function trace(mode, s){
+  const t = T[mode], steps = [];
+  const cont = [], visited = Array(V).fill(false), out = [], tree = [];
+  let cur = null, vtx = null, active = null, peek = null, edge = null, arow = null, aidx = null;
+  const snap = (key, msg, op) => steps.push({key, msg, op: op || null, lines: LINES[mode][key],
+    cont:[...cont], visited:[...visited], out:[...out], tree:tree.map(e=>[...e]), cur, vtx, active, peek, edge: edge && [...edge], arow, aidx});
+
+  snap('init', `Створюємо порожній контейнер (${t.name}) і масив <code>visited</code>: жодна з 7 вершин ще не відвідана.`);
+  cont.push(s);
+  snap('pushStart', `Кладемо стартову вершину <b>${s}</b> ${t.acc}: <code>${t.push(s)}</code>.`, {cls:'push', txt:t.push(s)});
+  visited[s] = true;
+  snap('markStart', `Позначаємо старт: <code>visited[${s}] = true</code>.`);
+  while (true){
+    active = null; vtx = null; edge = null; arow = null; aidx = null;
+    if (!cont.length){ snap('while', `Умова <code>while</code> хибна: ${t.isEmpty}. Цикл завершується.`); break; }
+    snap('while', `Умова <code>while</code> істинна: ${t.nonEmpty} (елементів: ${cont.length}). Виконуємо тіло циклу.`);
+    const c = mode === 'dfs' ? cont[cont.length-1] : cont[0];
+    cur = c; active = c; peek = c;
+    snap('take', mode === 'dfs'
+      ? `Беремо вершину з <b>верху стеку</b>, тобто додану останньою: <code>current = ${t.take}</code> = ${c}.`
+      : `Беремо вершину з <b>голови черги</b>, тобто додану найраніше: <code>current = ${t.take}</code> = ${c}.`,
+      {cls:'', txt:`${t.take} → ${c}`});
+    out.push(c);
+    snap('cout', `Виводимо вершину <b>${c}</b>. Порядок обходу зараз: <b>${out.join(' ')}</b>.`, {cls:'', txt:`cout << ${c}`});
+    if (mode === 'dfs') cont.pop(); else cont.shift();
+    peek = null;
+    snap('pop', `Видаляємо ${c} ${t.gen}: <code>${t.pop}</code>. ` + (cont.length
+      ? (mode === 'dfs' ? `Тепер на верху стеку ${cont[cont.length-1]}.` : `Тепер у голові черги ${cont[0]}.`)
+      : `Контейнер тимчасово порожній.`), {cls:'pop', txt:`${t.pop}  // ${c}`});
+    ADJ[c].forEach((v, i) => {
+      vtx = v; edge = [c, v]; arow = c; aidx = i;
+      if (visited[v]){
+        snap('skip', `Сусід <b>${v}</b> вершини ${c}: <code>visited[${v}]</code> = true, вершину вже знайдено. Пропускаємо.`);
+      } else {
+        snap('check', `Сусід <b>${v}</b> вершини ${c}: <code>visited[${v}]</code> = false, це нова вершина.`);
+        visited[v] = true; tree.push([c, v]);
+        snap('mark', `Позначаємо <code>visited[${v}] = true</code> одразу, щоб ${v} не потрапила в контейнер удруге.`);
+        cont.push(v);
+        snap('push', mode === 'dfs'
+          ? `Кладемо ${v} на <b>верх стеку</b>: <code>${t.push(v)}</code>. Її буде взято наступною, раніше за всі старші вершини.`
+          : `Ставимо ${v} в <b>кінець черги</b>: <code>${t.push(v)}</code>. Її візьмуть після всіх, хто вже стоїть у черзі.`,
+          {cls:'push', txt:t.push(v)});
+      }
+    });
+  }
+  active = null; vtx = null; edge = null; arow = null; aidx = null;
+  snap('end', `Обхід завершено: <b>${out.join(' ')}</b>. ` + (mode === 'dfs'
+    ? 'Стек (LIFO) щоразу повертає останню знайдену вершину, тому обхід іде вглиб.'
+    : 'Черга (FIFO) повертає вершини в порядку знаходження, тому граф обходиться шарами.'));
+  return steps;
+}
+
+/* ---------- static DOM ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const svg = $('#graph');
+const edgeEls = {}, nodeEls = [], badgeEls = [];
+const ek = (a,b) => a < b ? `${a}-${b}` : `${b}-${a}`;
+const gE = document.createElementNS(NS,'g'), gN = document.createElementNS(NS,'g');
+svg.append(gE, gN);
+for (const [a,b] of EDGES){
+  const l = document.createElementNS(NS,'line');
+  l.setAttribute('x1',POS[a][0]); l.setAttribute('y1',POS[a][1]); l.setAttribute('x2',POS[b][0]); l.setAttribute('y2',POS[b][1]);
+  l.setAttribute('class','edge'); gE.append(l); edgeEls[ek(a,b)] = l;
+}
+for (let v = 0; v < V; v++){
+  const g = document.createElementNS(NS,'g'); g.setAttribute('class','node'); g.setAttribute('transform',`translate(${POS[v][0]},${POS[v][1]})`);
+  g.setAttribute('tabindex','0'); g.setAttribute('role','button'); g.setAttribute('aria-label',`Почати з вершини ${v}`);
+  g.innerHTML = `<circle class="startring" r="27"></circle><circle class="ring" r="24"></circle><circle class="body" r="19"></circle><text class="num">${v}</text>`;
+  const b = document.createElementNS(NS,'g'); b.setAttribute('class','badge'); b.setAttribute('transform','translate(17,-17)');
+  b.innerHTML = '<circle r="9"></circle><text></text>'; g.append(b);
+  g.addEventListener('click', () => setStart(v));
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); setStart(v); } });
+  gN.append(g); nodeEls.push(g); badgeEls.push(b);
+}
+const startsEl = $('#starts');
+const startBtns = [];
+for (let v = 0; v < V; v++){
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = v; b.setAttribute('aria-label',`Старт з вершини ${v}`);
+  b.addEventListener('click', () => setStart(v)); startsEl.append(b); startBtns.push(b);
+}
+const visEl = $('#visited'), visCells = [];
+for (let v = 0; v < V; v++){
+  const d = document.createElement('div'); d.className = 'vc'; d.innerHTML = `<span class="i">[${v}]</span><span class="b">false</span>`;
+  visEl.append(d); visCells.push(d);
+}
+const adjEl = $('#adj'), adjRows = [];
+for (let v = 0; v < V; v++){
+  const r = document.createElement('div'); r.className = 'arow';
+  r.innerHTML = `<span class="k">adj[${v}]</span>` + ADJ[v].map(n => `<span class="an">${n}</span>`).join('');
+  adjEl.append(r); adjRows.push(r);
+}
+
+function highlight(line){
+  const frag = document.createDocumentFragment();
+  const re = /(\/\/.*$)|('(?:[^'\\]|\\.)*')|\b(void|int|auto|while|for|if|bool|true|false)\b|\b(vector|queue)\b|\b(\d+)\b/g;
+  let last = 0, m;
+  while ((m = re.exec(line))){
+    if (m.index > last) frag.append(line.slice(last, m.index));
+    const s = document.createElement('span');
+    s.className = m[1] ? 'cm' : m[2] ? 'nu' : m[3] ? 'kw' : m[4] ? 'ty' : 'nu';
+    s.textContent = m[0]; frag.append(s); last = re.lastIndex;
+  }
+  if (last < line.length) frag.append(line.slice(last));
+  return frag;
+}
+let codeLines = {};
+function buildCode(mode){
+  const c = CODE[mode], pre = $('#code'); pre.textContent = ''; codeLines = {};
+  c.src.split('\n').forEach((ln, i) => {
+    const n = c.first + i, row = document.createElement('span'); row.className = 'ln';
+    const no = document.createElement('span'); no.className = 'no'; no.textContent = n;
+    const ind = ln.match(/^\s*/)[0];
+    const body = document.createElement('span'); body.append(highlight(ln.slice(ind.length)));
+    if (c.diff.includes(n)) body.className = 'diff';
+    row.append(no, ind, body); pre.append(row); codeLines[n] = row;
+  });
+  $('#code-name').textContent = c.file; $('#code-link').href = c.url;
+}
+
+/* ---------- state ---------- */
+let mode = 'dfs', start = 0, steps = [], idx = 0, timer = null;
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const D = RM ? 0 : 300;
+const items = new Map();
+let prevVisited = Array(V).fill(false);
+
+function renderCont(list, peek, dir){
+  const box = $('#cbox'), track = $('#ctrack');
+  box.querySelectorAll('.ghost').forEach(g => g.remove());
+  const prevOrder = [...track.children].map(el => +el.dataset.v);
+  const first = new Map(); items.forEach((el, v) => first.set(v, el.getBoundingClientRect()));
+  const bR = box.getBoundingClientRect();
+  const keep = new Set(list), ghosts = [];
+  items.forEach((el, v) => {
+    if (keep.has(v)) return;
+    const r = first.get(v); items.delete(v);
+    el.getAnimations().forEach(a => a.cancel());
+    el.classList.add('ghost');
+    el.style.left = (r.left - bR.left - box.clientLeft) + 'px';
+    el.style.top = (r.top - bR.top - box.clientTop) + 'px';
+    el.style.width = r.width + 'px'; el.style.height = r.height + 'px';
+    box.append(el); ghosts.push([el, prevOrder.indexOf(v)]);
+  });
+  const fresh = new Set();
+  list.forEach(v => {
+    let el = items.get(v);
+    if (!el){ el = document.createElement('div'); el.className = 'item'; el.dataset.v = v; el.textContent = v; items.set(v, el); fresh.add(v); }
+    track.append(el); el.classList.toggle('peek', v === peek);
+  });
+  $('#cempty').hidden = list.length > 0;
+  if (!D){ ghosts.forEach(([el]) => el.remove()); return; }
+  const ease = 'cubic-bezier(.2,.8,.2,1)';
+  items.forEach((el, v) => {
+    if (fresh.has(v)){
+      const from = mode === 'dfs' ? 'translateY(-40px)' : (list.indexOf(v) === 0 && dir < 0 ? 'translateX(-48px)' : 'translateX(48px)');
+      el.animate([{transform:from, opacity:0},{transform:'none', opacity:1}], {duration:D, easing:ease});
+    } else {
+      const a = first.get(v), b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+      if (dx || dy) el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}], {duration:D, easing:ease});
+    }
+  });
+  ghosts.forEach(([el, pi]) => {
+    const to = mode === 'dfs' ? 'translateY(-48px)' : (pi === 0 ? 'translateX(-56px)' : 'translateX(56px)');
+    const an = el.animate([{transform:'none', opacity:1},{transform:to, opacity:0}], {duration:D, easing:'ease-in', fill:'forwards'});
+    an.onfinish = () => el.remove();
+  });
+}
+
+function render(i, dir){
+  const s = steps[i];
+  // graph
+  const inCont = new Set(s.cont);
+  nodeEls.forEach((g, v) => {
+    let st = '';
+    if (v === s.active) st = 'current';
+    else if (s.out.includes(v)) st = 'done';
+    else if (s.visited[v] || inCont.has(v)) st = 'marked';
+    g.setAttribute('class', `node ${st}` + (v === start ? ' start' : '') + (v === s.vtx ? ' checking' : ''));
+    const oi = s.out.indexOf(v);
+    badgeEls[v].setAttribute('class', 'badge' + (oi >= 0 ? ' on' : ''));
+    badgeEls[v].querySelector('text').textContent = oi >= 0 ? oi + 1 : '';
+  });
+  const treeK = new Set(s.tree.map(([a,b]) => ek(a,b)));
+  const chk = s.edge ? ek(s.edge[0], s.edge[1]) : null;
+  for (const k in edgeEls) edgeEls[k].setAttribute('class', 'edge' + (k === chk ? ' check' : treeK.has(k) ? ' tree' : ''));
+  // container
+  renderCont(s.cont, s.peek, dir);
+  const op = $('#op');
+  op.textContent = s.op ? s.op.txt : '—';
+  op.className = 'op' + (s.op && s.op.cls ? ' ' + s.op.cls : '');
+  $('#v-cur').textContent = s.cur === null ? '—' : s.cur;
+  $('#v-vtx').textContent = s.vtx === null ? '—' : s.vtx;
+  $('#v-size').textContent = s.cont.length;
+  const outEl = $('#out');
+  outEl.innerHTML = s.out.length ? s.out.map(v => `<span class="chip">${v}</span>`).join('') : '<span class="placeholder">ще нічого не виведено</span>';
+  // visited
+  visCells.forEach((c, v) => {
+    const t = s.visited[v];
+    c.classList.toggle('t', t); c.classList.toggle('probe', v === s.vtx);
+    c.querySelector('.b').textContent = t ? 'true' : 'false';
+    if (t !== prevVisited[v] && D) c.querySelector('.b').animate([{transform:'scale(1.18)'},{transform:'none'}], {duration:D});
+  });
+  prevVisited = [...s.visited];
+  // adjacency
+  adjRows.forEach((r, v) => {
+    r.classList.toggle('on', v === s.arow);
+    [...r.querySelectorAll('.an')].forEach((a, j) => a.classList.toggle('on', v === s.arow && j === s.aidx));
+  });
+  // code
+  Object.values(codeLines).forEach(l => l.classList.remove('hl'));
+  s.lines.forEach(n => codeLines[n] && codeLines[n].classList.add('hl'));
+  // dock
+  $('#msg').innerHTML = s.msg;
+  $('#stepno').textContent = `${i+1}/${steps.length}`;
+  const sc = $('#scrub'); sc.max = steps.length - 1; sc.value = i;
+  $('#btn-prev').disabled = i === 0; $('#btn-reset').disabled = i === 0;
+  $('#btn-next').disabled = i === steps.length - 1;
+}
+
+function go(i){
+  i = Math.max(0, Math.min(steps.length - 1, i));
+  const dir = i >= idx ? 1 : -1; idx = i; render(i, dir);
+}
+
+function setPlaying(on){
+  clearInterval(timer); timer = null;
+  const ico = $('#play-ico'), btn = $('#btn-play');
+  if (on){
+    if (idx >= steps.length - 1) go(0);
+    timer = setInterval(() => { if (idx < steps.length - 1) go(idx + 1); else setPlaying(false); }, +$('#speed').value);
+    ico.innerHTML = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'; btn.setAttribute('aria-label','Пауза');
+    $('#play-txt').textContent = 'Пауза'; btn.classList.add('playing');
+  } else {
+    ico.innerHTML = '<path d="M7 4v16l13-8z"/>'; btn.setAttribute('aria-label','Автоматичне відтворення');
+    $('#play-txt').textContent = 'Авто'; btn.classList.remove('playing');
+  }
+}
+
+function layoutLabels(){
+  const top = $('#lab-top'), bot = $('#lab-bot');
+  if (mode === 'dfs'){
+    top.innerHTML = '<span>↕ <b>back()</b> · верх</span>';
+    bot.innerHTML = '<span>дно стеку</span>';
+  } else {
+    top.innerHTML = '<span><b>front()</b> ← виходить</span><span>входить ← <b>push</b></span>';
+    bot.innerHTML = '<span>голова</span><span>хвіст</span>';
+  }
+}
+
+function rebuild(){
+  const was = !!timer; setPlaying(false);
+  document.body.className = 'mode-' + mode;
+  $('#b-dfs').setAttribute('aria-pressed', mode === 'dfs'); $('#b-bfs').setAttribute('aria-pressed', mode === 'bfs');
+  startBtns.forEach((b, v) => b.setAttribute('aria-pressed', v === start));
+  const t = T[mode];
+  $('#h-struct').textContent = t.name; $('#st-name').textContent = t.Name; $('#st-decl').textContent = t.decl;
+  $('#cempty').textContent = t.empty; $('#v-size-k').textContent = t.size; $('#lg-in').textContent = t.legend;
+  $('#ctrack').textContent = ''; items.clear(); $('#cbox').querySelectorAll('.ghost').forEach(g => g.remove());
+  prevVisited = Array(V).fill(false);
+  layoutLabels(); buildCode(mode);
+  steps = trace(mode, start); idx = 0; render(0, 1);
+  // comparison
+  const chips = a => a.map(v => `<span class="chip">${v}</span>`).join('');
+  $('#cmp-dfs-out').innerHTML = chips(trace('dfs', start).at(-1).out);
+  $('#cmp-bfs-out').innerHTML = chips(trace('bfs', start).at(-1).out);
+  $('#cmp-dfs').classList.toggle('active', mode === 'dfs'); $('#cmp-bfs').classList.toggle('active', mode === 'bfs');
+  $('#cmp-start').textContent = `старт з вершини ${start}`;
+  if (was) setPlaying(true);
+}
+function setMode(m){ if (m === mode) return; mode = m; try { history.replaceState(null, '', '#' + m); } catch(e){} rebuild(); }
+function setStart(v){ start = v; rebuild(); }
+
+$('#b-dfs').addEventListener('click', () => setMode('dfs'));
+$('#b-bfs').addEventListener('click', () => setMode('bfs'));
+$('#btn-next').addEventListener('click', () => { setPlaying(false); go(idx + 1); });
+$('#btn-prev').addEventListener('click', () => { setPlaying(false); go(idx - 1); });
+$('#btn-reset').addEventListener('click', () => { setPlaying(false); go(0); });
+$('#btn-play').addEventListener('click', () => setPlaying(!timer));
+$('#scrub').addEventListener('input', e => { setPlaying(false); go(+e.target.value); });
+$('#speed').addEventListener('change', () => { if (timer) setPlaying(true); });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('select, input')) return;
+  if (e.key === 'ArrowRight'){ e.preventDefault(); setPlaying(false); go(idx + 1); }
+  else if (e.key === 'ArrowLeft'){ e.preventDefault(); setPlaying(false); go(idx - 1); }
+  else if (e.key === 'Home'){ e.preventDefault(); setPlaying(false); go(0); }
+  else if (e.key === ' ' && !e.target.closest('button, [role=button]')){ e.preventDefault(); setPlaying(!timer); }
+});
+const fromHash = () => { const h = location.hash.slice(1); if (h === 'dfs' || h === 'bfs') mode = h; };
+window.addEventListener('hashchange', () => { const m = mode; fromHash(); if (m !== mode) rebuild(); });
+fromHash(); rebuild();
+})();
+</script>
+
+</body></html>

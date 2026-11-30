@@ -117,6 +117,13 @@ window.LESSONS = {
       file: "cpp/visual/segment-tree.html"
     },
     {
+      id: "cpp-graph-dfs-bfs",
+      type: "visual",
+      title: "Обхід графа DFS і BFS",
+      desc: "Обхід у глибину і в ширину покроково: стек чи черга, масив visited, список суміжності adj і код на C++. Уся різниця — у двох рядках.",
+      file: "cpp/visual/graph-dfs-bfs.html"
+    },
+    {
       id: "cpp-dp-test",
       type: "game",
       title: "Тест з динамічного програмування",
