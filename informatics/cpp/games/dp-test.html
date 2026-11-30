@@ -394,13 +394,6 @@ function renderStart(){
     <form class="panel stack" id="startForm" novalidate>
       <label class="field">Прізвище та ім'я<input class="text" id="fName" autocomplete="name" placeholder="Наприклад, Коваленко Марія" maxlength="60"></label>
       <label class="field">Клас<input class="text" id="fClass" placeholder="Наприклад, 10-А" maxlength="12"></label>
-      <fieldset style="border:0;padding:0;margin:0" class="stack">
-        <legend class="eyebrow" style="margin-bottom:8px">Режим</legend>
-        <div class="modes">
-          <label class="mode"><input type="radio" name="mode" value="control" id="mControl" checked><span><b>Контроль</b><small>Одна спроба на кожне завдання. Правильні відповіді — після завершення.</small></span></label>
-          <label class="mode"><input type="radio" name="mode" value="train" id="mTrain"><span><b>Тренування</b><small>Відповідь видно одразу, друга спроба дає половину балів.</small></span></label>
-        </div>
-      </fieldset>
       <p class="warn" id="startErr" hidden>Введіть прізвище, ім'я та клас.</p>
       <div class="actions"><button class="btn" type="submit" id="startBtn">Далі</button></div>
     </form>
@@ -411,8 +404,7 @@ function renderStart(){
     e.preventDefault();
     const name=$("#fName").value.trim(), cls=$("#fClass").value.trim();
     if(name.length<3 || !cls){ $("#startErr").hidden=false; return; }
-    const mode=document.querySelector('input[name="mode"]:checked').value;
-    S=newState(name, cls, mode); Q=buildQuestions(S.seed); save(); render();
+    S=newState(name, cls, "control"); Q=buildQuestions(S.seed); save(); render();
   };
 }
 
