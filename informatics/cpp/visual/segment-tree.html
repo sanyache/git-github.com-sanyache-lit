@@ -1,0 +1,723 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Дерево відрізків</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=Unbounded:wght@500;700&display=swap">
+<style>
+/* Layout: lecture workbench — one tab per function (build / sum / update); tree + step card on the left, that function's C++ code pinned on the right; one column on phones. */
+:root{
+  --paper:#f2f5f4; --surface:#ffffff; --ink:#16222a; --muted:#56666f; --line:#d3dcdf; --soft:#e7eeee;
+  --accent:#0d6b88; --accent-ink:#ffffff;
+  --full:#1d8a4b; --part:#b06f12; --out:#8e9aa1; --chg:#7444d8; --bad:#c0392b;
+  --code-bg:#f7f9f9; --hl:#fff3c4;
+  --f-display:"Unbounded","IBM Plex Sans",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0e1418; --surface:#162026; --ink:#e2e9ec; --muted:#93a3ab; --line:#2a3840; --soft:#1d2a31;
+  --accent:#4cb2d3; --accent-ink:#06222c;
+  --full:#4cc580; --part:#e2a649; --out:#66757c; --chg:#a88bfb; --bad:#f07466;
+  --code-bg:#11191e; --hl:#3a3415; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --paper:#0e1418; --surface:#162026; --ink:#e2e9ec; --muted:#93a3ab; --line:#2a3840; --soft:#1d2a31;
+  --accent:#4cb2d3; --accent-ink:#06222c;
+  --full:#4cc580; --part:#e2a649; --out:#66757c; --chg:#a88bfb; --bad:#f07466;
+  --code-bg:#11191e; --hl:#3a3415; color-scheme:dark }
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(1.55rem,4.2vw,2.3rem);font-weight:700}
+h2{font-size:1.05rem;font-weight:500}
+p{margin:0}
+code,.mono{font-family:var(--f-mono);font-size:.92em}
+.lede{color:var(--muted);max-width:70ch}
+.lede code{color:var(--ink)}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-size:.75rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);font-weight:600}
+
+/* function tabs */
+.ftabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ftab{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-height:64px;font:inherit}
+.ftab b{font-family:var(--f-mono);font-size:1.05rem;font-weight:600}
+.ftab span{font-size:.78rem;color:var(--muted);line-height:1.3}
+.ftab:hover{border-color:var(--accent)}
+.ftab[aria-selected="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));box-shadow:0 0 0 1px var(--accent) inset}
+.ftab[aria-selected="true"] b{color:var(--accent)}
+@media (max-width:520px){.ftab span{display:none}.ftab{min-height:48px;align-items:center;justify-content:center}}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* controls */
+.controls{padding:14px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);font-weight:500}
+input[type=text],input[type=number]{font-family:var(--f-mono);font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);min-height:40px}
+input[type=number]{width:5.4em}
+#arr-input{width:100%;min-width:0}
+.grow{flex:1 1 220px;min-width:0}
+button{font:inherit;font-weight:600;font-size:.9rem;border-radius:7px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:8px 14px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips-label{font-size:.75rem;color:var(--muted);margin-right:2px}
+.chip{font-family:var(--f-mono);font-size:.8rem;font-weight:500;padding:5px 10px;min-height:34px;border-radius:999px;background:transparent}
+.err{color:var(--bad);font-size:.85rem}
+.err:empty{display:none}
+.cur-arr{font-size:.82rem;color:var(--muted)}
+.cur-arr code{color:var(--ink)}
+.linkbtn{background:none;border:0;padding:0;min-height:0;color:var(--accent);font-weight:500;font-size:inherit;text-decoration:underline;cursor:pointer}
+
+/* about */
+.about{padding:14px;display:flex;flex-direction:column;gap:8px}
+.about .sig{font-family:var(--f-mono);font-size:.86rem;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;overflow-x:auto;white-space:nowrap}
+.about p,.about li{font-size:.9rem;color:var(--muted)}
+.about p code,.about li code{color:var(--ink)}
+.about ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:3px}
+.about .facts{display:flex;flex-wrap:wrap;gap:6px}
+.fact{font-size:.75rem;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--ink);font-family:var(--f-mono)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0;border:2px solid}
+
+/* tree */
+.viz{padding:12px 12px 6px;display:flex;flex-direction:column;gap:8px}
+.viz-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:baseline}
+.opname{font-family:var(--f-mono);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.75rem;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:2px solid}
+.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#tree{display:block;width:100%;height:auto}
+.n rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.n .v{font:600 14px var(--f-mono);fill:var(--ink);text-anchor:middle}
+.n .r{font:400 9.5px var(--f-mono);fill:var(--muted);text-anchor:middle}
+.n .ix{font:500 9px var(--f-mono);fill:var(--muted)}
+.n .ret{font:600 10px var(--f-mono);fill:var(--muted)}
+.n.pad rect{stroke-dasharray:3 3}
+.n.unk .v{fill:var(--out)}
+.n.stack rect{stroke:var(--accent);stroke-dasharray:4 3;stroke-width:1.5}
+.n.active rect{stroke:var(--accent);stroke-width:3;fill:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.n.full rect{stroke:var(--full);fill:color-mix(in srgb,var(--full) 18%,var(--surface))}
+.n.part rect{stroke:var(--part);fill:color-mix(in srgb,var(--part) 14%,var(--surface))}
+.n.out rect{stroke:var(--out);fill:var(--soft)}
+.n.out .v{fill:var(--out)}
+.n.chg rect{stroke:var(--chg);fill:color-mix(in srgb,var(--chg) 16%,var(--surface))}
+.n.done rect{stroke:color-mix(in srgb,var(--ink) 35%,var(--line))}
+.n.active.full rect,.n.active.part rect,.n.active.out rect,.n.active.chg rect,.n.active.done rect{stroke-width:3}
+.n.full .ret{fill:var(--full)} .n.part .ret{fill:var(--part)} .n.out .ret{fill:var(--out)}
+.edge{stroke:var(--line);stroke-width:1.5}
+.edge.hot{stroke:var(--accent);stroke-width:2.2}
+.lbl{font:400 10px var(--f-mono);fill:var(--muted);text-anchor:middle}
+.qbar{fill:color-mix(in srgb,var(--accent) 22%,transparent);stroke:var(--accent);stroke-width:1}
+.qtxt{font:600 11px var(--f-mono);fill:var(--accent);text-anchor:middle}
+
+/* memory strip */
+.mem-title{font-size:.75rem;color:var(--muted);display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+.mem{display:flex;gap:3px;padding-bottom:6px}
+.cell{flex:0 0 auto;width:40px;border:1px solid var(--line);border-radius:5px;text-align:center;font-family:var(--f-mono);background:var(--paper)}
+.cell b{display:block;font-size:12.5px;padding:3px 0 1px;font-variant-numeric:tabular-nums}
+.cell small{display:block;font-size:9px;color:var(--muted);border-top:1px solid var(--line);padding:1px 0}
+.cell.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.cell.full{background:color-mix(in srgb,var(--full) 18%,var(--surface))}
+.cell.part{background:color-mix(in srgb,var(--part) 14%,var(--surface))}
+.cell.out{color:var(--out)}
+.cell.chg{background:color-mix(in srgb,var(--chg) 16%,var(--surface))}
+
+/* step card */
+.step{padding:14px;display:flex;flex-direction:column;gap:10px}
+.step-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.counter{font-family:var(--f-mono);font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+#msg{min-height:3.2em}
+#msg b{font-weight:600}
+.mini{font-family:var(--f-mono);font-size:12.5px;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;white-space:pre;overflow-x:auto}
+.mini .ln{color:var(--muted);margin-right:10px}
+.stack-list{display:flex;flex-direction:column;gap:2px;font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.stack-list div:last-child{color:var(--ink);font-weight:600}
+.stack-list:empty::before{content:"стек викликів порожній";font-style:italic}
+.result{font-family:var(--f-mono);font-weight:600;color:var(--full)}
+
+/* player */
+.player{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:5;padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(6px);box-shadow:0 -4px 18px color-mix(in srgb,var(--ink) 8%,transparent)}
+.player button{min-width:44px;min-height:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center}
+.player svg{width:18px;height:18px;fill:currentColor}
+.player .auto{gap:6px;padding:0 16px;border-radius:999px;min-width:104px}
+.player .auto[aria-pressed="true"]{background:var(--part);border-color:var(--part);color:var(--surface)}
+.player .steps{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--soft)}
+.player .steps button{border:0;border-radius:0;background:transparent;border-left:1px solid var(--line)}
+.player .steps button:first-child{border-left:0}
+.player .steps button:disabled{opacity:.35;cursor:default}
+.player .steps button:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 12%,var(--soft))}
+#scrub{flex:1 1 140px;min-width:0;accent-color:var(--accent);height:32px}
+#speed{font:inherit;font-size:.85rem;padding:8px;border-radius:7px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-height:44px}
+
+/* code */
+.code-card{display:flex;flex-direction:column;min-width:0}
+@media (min-width:981px){.code-card{position:sticky;top:max(12px,env(safe-area-inset-top,0px))}}
+.code-head{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;font-size:.8rem;min-height:34px;padding:4px 10px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.code{background:var(--code-bg);font-family:var(--f-mono);font-size:12.5px;line-height:1.6;overflow:auto;max-height:min(78vh,760px);border-radius:0 0 10px 10px;padding:6px 0}
+@media (max-width:980px){.code{max-height:52vh}}
+.code .l{display:block;white-space:pre;padding:0 12px 0 0}
+.code .l.on{background:var(--hl)}
+.code .l.on .num{color:var(--ink);font-weight:600}
+.code .num{display:inline-block;width:3em;text-align:right;padding-right:12px;color:var(--muted);user-select:none}
+.code .gap{display:block;color:var(--muted);padding:0 0 0 3em;font-size:11px;letter-spacing:.2em;user-select:none}
+.k{color:var(--accent);font-weight:600}.c{color:var(--muted);font-style:italic}.s{color:var(--full)}.d{color:var(--part)}.p{color:var(--chg)}
+footer{font-size:.8rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Структури даних · C++</div>
+  <h1>Дерево відрізків</h1>
+  <p class="lede">Покрокова візуалізація <code>segment_tree.cpp</code>. Кожну функцію можна дослідити окремо: побудову дерева сум <code>build</code>, запит <code>sum(l, r)</code> на напівінтервалі <code>[l, r)</code> і точкове оновлення <code>update(ind, val)</code>. Вузол <code>node</code> має дітей <code>2·node+1</code> і <code>2·node+2</code>, корінь має індекс 0.</p>
+</header>
+
+<nav class="ftabs" role="tablist" aria-label="Функція">
+  <button class="ftab" role="tab" id="t-build" data-fn="build" aria-selected="true"><b>build</b><span>побудова дерева · O(n)</span></button>
+  <button class="ftab" role="tab" id="t-sum" data-fn="sum" aria-selected="false"><b>sum</b><span>сума на [l, r) · O(log n)</span></button>
+  <button class="ftab" role="tab" id="t-update" data-fn="update" aria-selected="false"><b>update</b><span>зміна елемента · O(log n)</span></button>
+</nav>
+
+<div class="grid">
+  <div class="col">
+    <section class="card controls" aria-label="Параметри">
+      <!-- build -->
+      <div data-for="build" class="row">
+        <label class="f grow" for="arr-input">Масив (1–16 цілих чисел через пробіл або кому)
+          <input type="text" id="arr-input" value="6 2 5 4 2 5 6" autocomplete="off" spellcheck="false">
+        </label>
+        <button class="primary" id="btn-build">Побудувати</button>
+      </div>
+      <div data-for="build" class="chips">
+        <span class="chips-label">Приклади:</span>
+        <button class="chip" data-arr="6 2 5 4 2 5 6">6 2 5 4 2 5 6</button>
+        <button class="chip" data-arr="1 2 3 4 5">1 2 3 4 5</button>
+        <button class="chip" data-arr="3 1 4 1 5 9 2 6">3 1 4 1 5 9 2 6</button>
+        <button class="chip" data-arr="5 -2 7 0 3 -1 8 4 2 6 -3 1">12 чисел</button>
+      </div>
+      <!-- sum -->
+      <div data-for="sum" class="row" hidden>
+        <label class="f" for="in-l">l<input type="number" id="in-l" value="1" min="0"></label>
+        <label class="f" for="in-r">r<input type="number" id="in-r" value="6" min="1"></label>
+        <button class="primary" id="btn-sum">Виконати sum</button>
+      </div>
+      <div data-for="sum" class="chips" hidden>
+        <span class="chips-label">Приклади:</span>
+        <button class="chip" data-sum="1,6">sum(1, 6)</button>
+        <button class="chip" data-sum="1,5">sum(1, 5)</button>
+        <button class="chip" data-sum="0,N">весь масив</button>
+        <button class="chip" data-sum="3,4">один елемент</button>
+        <button class="chip" data-sum="2,7">sum(2, 7)</button>
+      </div>
+      <!-- update -->
+      <div data-for="update" class="row" hidden>
+        <label class="f" for="in-i">ind<input type="number" id="in-i" value="4" min="0"></label>
+        <label class="f" for="in-v">val<input type="number" id="in-v" value="1"></label>
+        <button class="primary" id="btn-upd">Виконати update</button>
+      </div>
+      <div data-for="update" class="chips" hidden>
+        <span class="chips-label">Приклади:</span>
+        <button class="chip" data-upd="4,1">update(4, 1)</button>
+        <button class="chip" data-upd="0,10">update(0, 10)</button>
+        <button class="chip" data-upd="last,3">останній елемент</button>
+      </div>
+      <p class="cur-arr" data-for="sum update" hidden>Поточний масив: <code id="cur-arr"></code>. <button class="linkbtn" data-goto="build">Змінити на вкладці build</button></p>
+      <div class="err" id="err" role="alert"></div>
+    </section>
+
+    <section class="card about" data-for="build" aria-label="Про функцію build">
+      <h2>Як працює build</h2>
+      <div class="sig">void build(vector&lt;int&gt; &amp;arr, int node, int left, int right)</div>
+      <p>Вузол <code>node</code> відповідає відрізку <code>[left, right)</code>. Якщо в ньому один елемент, це лист: <code>seg_t[node] = arr[left]</code>. Інакше відрізок ділиться навпіл через <code>mid</code>, спочатку будуються обидві дитини, потім вузол отримує їхню суму.</p>
+      <p>Перед побудовою <code>main()</code> викликає <code>resize</code>, яка доповнює масив нулями до степеня двійки, тому дерево повне. Конструктор виділяє <code>4n</code> комірок: цього запасу вистачає для будь-якого n.</p>
+      <div class="facts"><span class="fact">час O(n)</span><span class="fact">вузлів 2n − 1</span><span class="fact">глибина log₂ n</span></div>
+    </section>
+    <section class="card about" data-for="sum" aria-label="Про функцію sum" hidden>
+      <h2>Як працює sum</h2>
+      <div class="sig">int64_t _sum(int left, int right, int node, int l_seg, int r_seg)</div>
+      <p>Запит <code>[left, right)</code> порівнюється з відрізком вузла <code>[l_seg, r_seg)</code>. Можливі три випадки:</p>
+      <ul>
+        <li><i class="dot" style="border-color:var(--out);background:var(--soft)"></i>не перетинаються: повертаємо <code>0</code>;</li>
+        <li><i class="dot" style="border-color:var(--full);background:color-mix(in srgb,var(--full) 18%,var(--surface))"></i>вузол повністю всередині запиту: повертаємо готову <code>seg_t[node]</code>, вниз не спускаємось;</li>
+        <li><i class="dot" style="border-color:var(--part);background:color-mix(in srgb,var(--part) 14%,var(--surface))"></i>частковий перетин: питаємо обидві дитини і додаємо відповіді.</li>
+      </ul>
+      <p>На кожному рівні частково перетинаються не більше двох вузлів, тому відвідується не більше чотирьох вузлів на рівень.</p>
+      <div class="facts"><span class="fact">час O(log n)</span><span class="fact">дерево не змінюється</span></div>
+    </section>
+    <section class="card about" data-for="update" aria-label="Про функцію update" hidden>
+      <h2>Як працює update</h2>
+      <div class="sig">void _update(int ind, int val, int node, int left, int right)</div>
+      <p>Обгортка <code>update</code> спершу перевіряє, що <code>0 ≤ ind &lt; n</code>. Далі <code>_update</code> спускається від кореня до листа: порівняння <code>ind &lt; mid</code> щоразу обирає ліву або праву дитину. У листі записується <code>val</code>, а на зворотному шляху кожен предок перераховує суму своїх дітей.</p>
+      <div class="facts"><span class="fact">час O(log n)</span><span class="fact">змінюється log₂ n + 1 вузлів</span></div>
+    </section>
+
+    <section class="card viz" aria-label="Дерево">
+      <div class="viz-head">
+        <h2>Дерево <span class="opname" id="opname"></span></h2>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="scroll-x"><svg id="tree" role="img" aria-label="Дерево відрізків"></svg></div>
+      <div class="mem-title"><span>Масив <code>seg_t</code> у пам'яті</span><span id="mem-note"></span></div>
+      <div class="scroll-x" id="mem-wrap"><div class="mem" id="mem"></div></div>
+    </section>
+
+    <section class="card step" aria-live="polite">
+      <div class="step-top"><h2>Що відбувається</h2><span class="counter" id="counter"></span></div>
+      <div id="msg"></div>
+      <div class="mini" id="mini"></div>
+      <div class="stack-list" id="stack"></div>
+    </section>
+
+    <div class="card player" role="group" aria-label="Керування кроками">
+      <button id="b-play" class="primary auto" aria-label="Автоматичне відтворення" title="Автоматичне відтворення (пробіл)"><svg viewBox="0 0 24 24" id="ic-play"><path d="M7 5v14l12-7z"/></svg><span id="play-txt">Авто</span></button>
+      <span class="steps" role="group" aria-label="Покроково">
+        <button id="b-first" aria-label="На початок" title="На початок"><svg viewBox="0 0 24 24"><path d="M4 5h2v14H4zM13 5v14L6.5 12zM20 5v14l-7-7z"/></svg></button>
+        <button id="b-prev" aria-label="Крок назад" title="Крок назад (←)"><svg viewBox="0 0 24 24"><path d="M5 5h2.4v14H5zM18 5v14L8.5 12z"/></svg></button>
+        <button id="b-next" aria-label="Крок уперед" title="Крок уперед (→)"><svg viewBox="0 0 24 24"><path d="M6 5v14l9.5-7zM16.6 5H19v14h-2.4z"/></svg></button>
+        <button id="b-last" aria-label="В кінець" title="В кінець"><svg viewBox="0 0 24 24"><path d="M4 5v14l7-7zM11 5v14l6.5-7zM18 5h2v14h-2z"/></svg></button>
+      </span>
+      <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Номер кроку">
+      <select id="speed" aria-label="Швидкість">
+        <option value="1400">повільно</option>
+        <option value="800" selected>звичайно</option>
+        <option value="350">швидко</option>
+      </select>
+    </div>
+  </div>
+
+  <aside class="card code-card" aria-label="Код">
+    <div class="code-head">
+      <h2>segment_tree.cpp</h2>
+      <div class="seg" role="group" aria-label="Обсяг коду">
+        <button id="cv-fn" aria-pressed="true">Функція</button>
+        <button id="cv-all" aria-pressed="false">Увесь файл</button>
+      </div>
+    </div>
+    <div class="code" id="code"></div>
+  </aside>
+</div>
+
+<footer>Індексація як у коді: масив з 0, запити на напівінтервалі <code>[l, r)</code>. Клавіші ← і → перемикають кроки, пробіл запускає або зупиняє відтворення.</footer>
+</div>
+
+<script type="text/plain" id="src">#include <iostream>
+#include <vector>
+#include <cstdint>
+using namespace std;
+
+void resize(vector<int> &arr){
+    size_t len = 1;
+    while (len < arr.size()) len <<= 1;   // доповнюємо до степеня двійки
+    arr.resize(len, 0);
+}
+
+class Tree{
+    public:
+        int n;
+        vector<int64_t> seg_t;
+        Tree(vector<int> &arr){
+            n = arr.size();
+            seg_t.assign(4 * max(n, 1), 0);   // 4n вистачає для будь-якого n
+            if (n > 0) build(arr, 0, 0, n);
+        }
+        int64_t sum(int l, int r){
+            return _sum(l, r, 0, 0, n);
+        }
+        void update(int ind, int val){
+            if (ind < 0 || ind >= n) return;   // захист від виходу за межі
+            _update(ind, val, 0, 0, n);
+        }
+        void print_tree(){
+            for (auto el : seg_t) cout << el << ' ';
+            cout << '\n';
+        }
+    private:
+        void build(vector<int> &arr, int node, int left, int right){
+            if (left == right - 1){
+                seg_t[node] = arr[left];
+            } else {
+                int mid = (left + right) / 2;
+                build(arr, node*2 + 1, left, mid);
+                build(arr, node*2 + 2, mid, right);
+                seg_t[node] = seg_t[node*2+1] + seg_t[node*2+2];
+            }
+        }
+        void _update(int ind, int val, int node, int left, int right){
+            if (left == right - 1){
+                seg_t[node] = val;
+                return;
+            }
+            int mid = (left + right) / 2;
+            if (ind < mid) _update(ind, val, 2*node+1, left, mid);
+            else           _update(ind, val, 2*node+2, mid, right);
+            seg_t[node] = seg_t[2*node+1] + seg_t[2*node+2];
+        }
+        int64_t _sum(int left, int right, int node, int l_seg, int r_seg){
+            if (right <= l_seg || left >= r_seg) return 0;
+            if (l_seg >= left && r_seg <= right) return seg_t[node];
+            int mid = (l_seg + r_seg) / 2;
+            return _sum(left, right, 2*node+1, l_seg, mid)
+                 + _sum(left, right, 2*node+2, mid, r_seg);
+        }
+};
+
+int main(){
+    int n;
+    cin >> n;
+    vector<int> numbers(n);
+    for (int i = 0; i < n; i++) cin >> numbers[i];
+    resize(numbers);
+    Tree tree(numbers);
+    cout << tree.sum(1, 6) << '\n';
+    tree.print_tree();
+    return 0;
+}</script>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+/* ---------- source & line map ---------- */
+const SRC = $('src').textContent.split('\n');
+function L(sub, from){ const s=from?L(from)-1:0; for(let i=s;i<SRC.length;i++) if(SRC[i].includes(sub)) return i+1; throw new Error('line not found: '+sub); }
+function block(sub){ const s=L(sub); let depth=0, seen=false; for(let i=s-1;i<SRC.length;i++){ for(const ch of SRC[i]){ if(ch==='{'){depth++;seen=true;} else if(ch==='}') depth--; } if(seen&&depth===0) return [s,i+1]; } return [s,SRC.length]; }
+const LN = {
+  input: L('cin >> n;'), resize: L('while (len < arr.size())'), alloc: L('seg_t.assign('), ctor: L('Tree tree(numbers);'),
+  bLeaf: L('seg_t[node] = arr[left];'), bMid: L('int mid = (left + right) / 2;','void build('), bComb: L('seg_t[node] = seg_t[node*2+1]'),
+  sCall: L('return _sum(l, r, 0, 0, n);'), sOut: L('if (right <= l_seg'), sFull: L('if (l_seg >= left'), sMid: L('int mid = (l_seg + r_seg)'), sComb: L('return _sum(left, right, 2*node+1'),
+  uGuard: L('if (ind < 0 || ind >= n)'), uCall: L('_update(ind, val, 0, 0, n);'), uLeaf: L('seg_t[node] = val;'), uLeft: L('if (ind < mid)'), uRight: L('_update(ind, val, 2*node+2'), uComb: L('seg_t[node] = seg_t[2*node+1]'),
+};
+const FOCUS = {
+  build: [block('void resize('), block('Tree(vector<int> &arr)'), block('void build('), block('int main()')],
+  sum: [block('int64_t sum(int l'), block('int64_t _sum(')],
+  update: [block('void update(int ind'), block('void _update(')],
+};
+
+/* ---------- code rendering ---------- */
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function hlLine(line){
+  if (/^\s*#/.test(line)) return '<span class="p">'+esc(line)+'</span>';
+  const re = /(\/\/.*$)|('(?:\\.|[^'])*'|"(?:\\.|[^"])*")|\b(int|void|class|public|private|return|if|else|for|auto|using|namespace|int64_t|vector|size_t|while)\b|\b(\d+)\b/g;
+  let out='', last=0, m;
+  while ((m = re.exec(line))){
+    out += esc(line.slice(last, m.index));
+    out += '<span class="'+(m[1]?'c':m[2]?'s':m[3]?'k':'d')+'">'+esc(m[0])+'</span>';
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+let codeAll=false;
+function renderCode(){
+  const lineHTML=i=>'<span class="l" data-n="'+(i+1)+'"><span class="num">'+(i+1)+'</span>'+hlLine(SRC[i])+'</span>';
+  let html='';
+  if(codeAll){ html=SRC.map((_,i)=>lineHTML(i)).join(''); }
+  else {
+    const ranges=FOCUS[fn].slice().sort((a,b)=>a[0]-b[0]);
+    ranges.forEach(([s,e],k)=>{ if(k>0||s>1) html+='<span class="gap">⋯</span>'; for(let i=s-1;i<e;i++) html+=lineHTML(i); });
+  }
+  $('code').innerHTML=html;
+  $('cv-fn').setAttribute('aria-pressed',!codeAll); $('cv-all').setAttribute('aria-pressed',codeAll);
+  if(steps.length) highlightLine(steps[cur].line,true);
+}
+function highlightLine(ln,force){
+  const box=$('code');
+  box.querySelectorAll('.l.on').forEach(e=>e.classList.remove('on'));
+  const el=box.querySelector('.l[data-n="'+ln+'"]');
+  if(!el) return;
+  el.classList.add('on');
+  const top=el.offsetTop-box.offsetTop;
+  if(force || top<box.scrollTop+20 || top>box.scrollTop+box.clientHeight-40) box.scrollTop=top-box.clientHeight/3;
+}
+
+/* ---------- state ---------- */
+let fn='build';
+let A0=[], A=[], N=0, seg=[];
+let steps=[], cur=0, timer=null, onFinish=null;
+let nodes=[];
+const pow2=n=>{let x=1; while(x<n) x<<=1; return x;};
+const R=(l,r)=>'['+l+', '+r+')';
+
+/* ---------- trace engine ---------- */
+let T;
+function newTrace(vals){ T={vals:vals.slice(), st:{}, ret:{}, stack:[], stackNodes:[], q:null, steps:[]}; }
+function snap(line, active, msg){ T.steps.push({line, active, msg, vals:T.vals.slice(), st:{...T.st}, ret:{...T.ret}, stack:T.stack.slice(), stackNodes:T.stackNodes.slice(), q:T.q}); }
+function push(label,node){ T.stack.push(label); T.stackNodes.push(node); }
+function pop(){ T.stack.pop(); T.stackNodes.pop(); }
+
+function traceBuild(){
+  newTrace(new Array(2*N-1).fill(null));
+  snap(LN.input, -1, 'Зчитано <b>n = '+A0.length+'</b> і масив <code>'+A0.join(' ')+'</code>.');
+  snap(LN.resize, -1, N!==A0.length
+    ? '<code>resize</code>: '+A0.length+' не є степенем двійки, тому доповнюємо нулями до <b>'+N+'</b>: <code>'+A.join(' ')+'</code>.'
+    : '<code>resize</code>: '+N+' вже є степенем двійки, масив не змінюється.');
+  snap(LN.alloc, -1, 'Конструктор: <code>n = '+N+'</code>, виділяємо <code>seg_t</code> на <b>4n = '+(4*N)+'</b> комірок, заповнених нулями. Дерево займе перші 2n − 1 = '+(2*N-1)+'. Корінь — вузол 0, відрізок '+R(0,N)+'.');
+  (function build(node,l,r){
+    push('build(node='+node+', '+R(l,r)+')', node);
+    if(r-l===1){
+      T.vals[node]=A[l]; T.st[node]='done';
+      snap(LN.bLeaf, node, 'Вузол <b>#'+node+'</b>: відрізок '+R(l,r)+' містить один елемент, це лист. <code>seg_t['+node+'] = arr['+l+'] = '+A[l]+'</code>.');
+    } else {
+      const m=(l+r)>>1;
+      snap(LN.bMid, node, 'Вузол <b>#'+node+'</b>: відрізок '+R(l,r)+', <code>mid = '+m+'</code>. Спочатку будуємо ліву дитину <b>#'+(2*node+1)+'</b> '+R(l,m)+', потім праву <b>#'+(2*node+2)+'</b> '+R(m,r)+'.');
+      build(2*node+1,l,m); build(2*node+2,m,r);
+      T.vals[node]=T.vals[2*node+1]+T.vals[2*node+2]; T.st[node]='done';
+      snap(LN.bComb, node, 'Обидві дитини готові: <code>seg_t['+node+'] = '+T.vals[2*node+1]+' + '+T.vals[2*node+2]+' = '+T.vals[node]+'</code>.');
+    }
+    pop();
+  })(0,0,N);
+  snap(LN.ctor, -1, '<span class="result">Дерево побудоване.</span> Вузлів: '+(2*N-1)+', корінь містить суму всього масиву <b>'+T.vals[0]+'</b>. Кожен вузол обчислено рівно один раз.');
+  return T.steps;
+}
+
+function traceSum(Lq,Rq){
+  newTrace(seg); T.q=[Lq,Rq];
+  let visited=0, taken=0;
+  snap(LN.sCall, -1, 'Виклик <code>sum('+Lq+', '+Rq+')</code> → <code>_sum('+Lq+', '+Rq+', 0, 0, '+N+')</code>. Шукаємо суму елементів з індексами від '+Lq+' до '+(Rq-1)+' включно.');
+  const res=(function s(node,ls,rs){
+    visited++;
+    push('_sum('+Lq+', '+Rq+', node='+node+', '+R(ls,rs)+')', node);
+    let v;
+    if(Rq<=ls||Lq>=rs){
+      T.st[node]='out'; T.ret[node]=0; v=0;
+      snap(LN.sOut, node, 'Вузол <b>#'+node+'</b> '+R(ls,rs)+' не перетинається із запитом '+R(Lq,Rq)+', повертаємо <b>0</b>.');
+    } else if(ls>=Lq&&rs<=Rq){
+      taken++; T.st[node]='full'; v=T.vals[node]; T.ret[node]=v;
+      snap(LN.sFull, node, 'Вузол <b>#'+node+'</b> '+R(ls,rs)+' повністю всередині '+R(Lq,Rq)+': беремо готову суму <code>seg_t['+node+'] = '+v+'</code>, вниз не спускаємось.');
+    } else {
+      const m=(ls+rs)>>1; T.st[node]='part';
+      snap(LN.sMid, node, 'Вузол <b>#'+node+'</b> '+R(ls,rs)+' перетинається із запитом частково. <code>mid = '+m+'</code>; питаємо обидві дитини: <b>#'+(2*node+1)+'</b> '+R(ls,m)+' і <b>#'+(2*node+2)+'</b> '+R(m,rs)+'.');
+      const a=s(2*node+1,ls,m), b=s(2*node+2,m,rs);
+      v=a+b; T.ret[node]=v;
+      snap(LN.sComb, node, 'Повертаємось у <b>#'+node+'</b>: <code>'+a+' + '+b+' = '+v+'</code>.');
+    }
+    pop(); return v;
+  })(0,0,N);
+  const parts=A.slice(Lq,Rq), brute=parts.reduce((x,y)=>x+y,0);
+  snap(LN.sCall, -1, '<span class="result">sum('+Lq+', '+Rq+') = '+res+'</span>. Відвідано вузлів: '+visited+' з '+(2*N-1)+', готових сум узято: '+taken+'. Перевірка: '+parts.join(' + ')+' = '+brute+(brute===res?' ✓':' ✗'));
+  return T.steps;
+}
+
+function traceUpdate(ind,val){
+  newTrace(seg);
+  snap(LN.uGuard, -1, 'Виклик <code>update('+ind+', '+val+')</code>. Перевірка меж: <code>0 ≤ '+ind+' &lt; '+N+'</code>, усе гаразд. Зараз <code>arr['+ind+'] = '+A[ind]+'</code>.'+(ind>=A0.length?' Індекс '+ind+' потрапляє в зону доповнення нулями.':''));
+  snap(LN.uCall, -1, 'Запускаємо рекурсію з кореня: <code>_update('+ind+', '+val+', 0, 0, '+N+')</code>.');
+  (function u(node,l,r){
+    push('_update('+ind+', '+val+', node='+node+', '+R(l,r)+')', node);
+    if(r-l===1){
+      const old=T.vals[node]; T.vals[node]=val; T.st[node]='chg';
+      snap(LN.uLeaf, node, 'Дійшли до листа <b>#'+node+'</b> '+R(l,r)+': <code>seg_t['+node+'] = '+val+'</code> (було '+old+').');
+      pop(); return;
+    }
+    const m=(l+r)>>1, left=ind<m; T.st[node]='part';
+    snap(left?LN.uLeft:LN.uRight, node, 'Вузол <b>#'+node+'</b> '+R(l,r)+', <code>mid = '+m+'</code>. Перевіряємо <code>ind &lt; mid</code>, тобто <code>'+ind+' &lt; '+m+'</code>: '+(left?'так, йдемо вліво в <b>#'+(2*node+1)+'</b>.':'ні, йдемо вправо в <b>#'+(2*node+2)+'</b>.'));
+    if(left) u(2*node+1,l,m); else u(2*node+2,m,r);
+    const old=T.vals[node]; T.vals[node]=T.vals[2*node+1]+T.vals[2*node+2]; T.st[node]='chg';
+    snap(LN.uComb, node, 'Повертаємось у <b>#'+node+'</b> і перераховуємо: <code>'+T.vals[2*node+1]+' + '+T.vals[2*node+2]+' = '+T.vals[node]+'</code> (було '+old+').');
+    pop();
+  })(0,0,N);
+  snap(LN.uCall, -1, '<span class="result">Оновлення завершено.</span> Змінених вузлів: '+(Math.log2(N)+1)+', по одному на кожному рівні від листа до кореня. Решта дерева не змінилась.');
+  return T.steps;
+}
+
+/* ---------- tree drawing ---------- */
+const CW=54, LH=64, NW=42, NH=38, TOP=18, PADX=6;
+let gNodes=[], gEdges=[], qbar, qtxt;
+function layout(){
+  nodes=[];
+  (function f(node,l,r,d){ nodes[node]={l,r,d}; if(r-l>1){const m=(l+r)>>1; f(2*node+1,l,m,d+1); f(2*node+2,m,r,d+1);} })(0,0,N,0);
+  const D=Math.log2(N), W=N*CW+PADX*2, yLeaf=TOP+D*LH, H=yLeaf+NH+44;
+  const svg=$('tree'); svg.innerHTML='';
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.style.minWidth=(N*34)+'px';
+  svg.style.maxWidth=Math.max(W*1.25,360)+'px';
+  const X=n=>PADX+(nodes[n].l+nodes[n].r)/2*CW, Y=n=>TOP+nodes[n].d*LH;
+  const mk=(tag,attrs,parent)=>{const e=document.createElementNS(SVGNS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); (parent||svg).appendChild(e); return e;};
+  gEdges=[];
+  nodes.forEach((n,i)=>{ if(i>0){ const p=(i-1)>>1; gEdges[i]=mk('line',{x1:X(p),y1:Y(p)+NH,x2:X(i),y2:Y(i),class:'edge'}); } });
+  qbar=mk('rect',{x:0,y:yLeaf+NH+22,width:0,height:6,rx:3,class:'qbar'});
+  qtxt=mk('text',{x:0,y:yLeaf+NH+40,class:'qtxt'});
+  gNodes=[];
+  nodes.forEach((n,i)=>{
+    const x=X(i), y=Y(i), g=mk('g',{class:'n'});
+    mk('rect',{x:x-NW/2,y:y,width:NW,height:NH,rx:6},g);
+    const v=mk('text',{x:x,y:y+17,class:'v'},g);
+    mk('text',{x:x,y:y+31,class:'r'},g).textContent='['+n.l+','+n.r+')';
+    mk('text',{x:x-NW/2,y:y-4,class:'ix'},g).textContent='#'+i;
+    const ret=mk('text',{x:x+NW/2-2,y:y-4,class:'ret','text-anchor':'end'},g);
+    if(n.r-n.l===1) mk('text',{x:x,y:yLeaf+NH+14,class:'lbl'}).textContent=(n.l>=A0.length?'0*':'a['+n.l+']');
+    gNodes[i]={g,v,ret,pad:n.r-n.l===1&&n.l>=A0.length};
+  });
+  const mem=$('mem'); mem.innerHTML='';
+  for(let i=0;i<2*N-1;i++){
+    const c=document.createElement('div'); c.className='cell';
+    c.innerHTML='<b></b><small>'+i+'</small>'; c.title='вузол #'+i+' '+R(nodes[i].l,nodes[i].r);
+    mem.appendChild(c);
+  }
+  $('mem-note').textContent='виділено 4n = '+(4*N)+', дерево займає перші 2n − 1 = '+(2*N-1);
+  $('cur-arr').textContent=A.join(' ');
+}
+
+const LEGENDS={
+  build:[['var(--accent)','','поточний вузол'],['var(--accent)','','у стеку викликів',true],['color-mix(in srgb,var(--ink) 35%,var(--line))','','обчислено']],
+  sum:[['var(--accent)','','поточний вузол'],['var(--full)','color-mix(in srgb,var(--full) 18%,var(--surface))','взято повністю'],['var(--part)','color-mix(in srgb,var(--part) 14%,var(--surface))','частковий перетин'],['var(--out)','var(--soft)','поза запитом']],
+  update:[['var(--accent)','','поточний вузол'],['var(--part)','color-mix(in srgb,var(--part) 14%,var(--surface))','на шляху вниз'],['var(--chg)','color-mix(in srgb,var(--chg) 16%,var(--surface))','змінено']],
+};
+function renderLegend(){
+  $('legend').innerHTML=LEGENDS[fn].map(([b,bg,t,dash])=>'<span><i style="border-color:'+b+';'+(bg?'background:'+bg+';':'')+(dash?'border-style:dashed;':'')+'"></i>'+t+'</span>').join('');
+}
+
+function show(k){
+  if(!steps.length) return;
+  cur=Math.max(0,Math.min(k,steps.length-1));
+  const s=steps[cur], onStack=new Set(s.stackNodes);
+  gNodes.forEach((o,i)=>{
+    const cls=['n']; if(o.pad) cls.push('pad');
+    if(s.st[i]) cls.push(s.st[i]);
+    if(i===s.active) cls.push('active'); else if(onStack.has(i)) cls.push('stack');
+    const val=s.vals[i], unk=(val===null||val===undefined);
+    if(unk) cls.push('unk');
+    o.g.setAttribute('class',cls.join(' '));
+    o.v.textContent=unk?'·':val;
+    o.ret.textContent=(i in s.ret)?'→'+s.ret[i]:'';
+  });
+  gEdges.forEach((e,i)=>{ if(e) e.setAttribute('class','edge'+((onStack.has(i)||i===s.active)&&onStack.has((i-1)>>1)?' hot':'')); });
+  if(s.q){
+    const [l,r]=s.q;
+    qbar.setAttribute('x',PADX+l*CW+2); qbar.setAttribute('width',Math.max(0,(r-l)*CW-4));
+    qtxt.setAttribute('x',PADX+(l+r)/2*CW); qtxt.textContent='запит '+R(l,r);
+  } else { qbar.setAttribute('width',0); qtxt.textContent=''; }
+  const cells=$('mem').children;
+  for(let i=0;i<cells.length;i++){
+    const c=cells[i], val=s.vals[i];
+    c.querySelector('b').textContent=(val===null||val===undefined)?'·':val;
+    c.className='cell'+(s.st[i]&&s.st[i]!=='done'?' '+s.st[i]:'')+(i===s.active?' active':'');
+  }
+  if(s.active>=0){
+    const w=$('mem-wrap'), c=cells[s.active], left=c.offsetLeft-w.offsetLeft;
+    if(left<w.scrollLeft || left+c.offsetWidth>w.scrollLeft+w.clientWidth) w.scrollLeft=left-w.clientWidth/2+c.offsetWidth/2;
+  }
+  $('msg').innerHTML=s.msg;
+  $('counter').textContent='крок '+(cur+1)+' / '+steps.length;
+  $('stack').innerHTML=s.stack.map(t=>'<div>'+esc(t)+'</div>').join('');
+  $('mini').innerHTML='<span class="ln">'+s.line+'</span>'+hlLine(SRC[s.line-1].trim());
+  highlightLine(s.line);
+  $('scrub').max=steps.length-1; $('scrub').value=cur;
+  const atStart=cur===0, atEnd=cur===steps.length-1;
+  $('b-first').disabled=$('b-prev').disabled=atStart;
+  $('b-next').disabled=$('b-last').disabled=atEnd;
+  if(cur===steps.length-1 && onFinish){ const f=onFinish; onFinish=null; f(); }
+}
+
+/* ---------- player ---------- */
+function setPlaying(on){
+  clearInterval(timer); timer=null;
+  $('ic-play').innerHTML=on?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M7 5v14l12-7z"/>';
+  $('b-play').setAttribute('aria-pressed',on);
+  $('play-txt').textContent=on?'Пауза':'Авто';
+  if(on){
+    if(cur>=steps.length-1) show(0);
+    timer=setInterval(()=>{ if(cur>=steps.length-1){setPlaying(false);return;} show(cur+1); }, +$('speed').value);
+  }
+}
+$('b-play').onclick=()=>setPlaying(!timer);
+$('b-prev').onclick=()=>{setPlaying(false);show(cur-1);};
+$('b-next').onclick=()=>{setPlaying(false);show(cur+1);};
+$('b-first').onclick=()=>{setPlaying(false);show(0);};
+$('b-last').onclick=()=>{setPlaying(false);show(steps.length-1);};
+$('scrub').oninput=e=>{setPlaying(false);show(+e.target.value);};
+$('speed').onchange=()=>{ if(timer) setPlaying(true); };
+document.addEventListener('keydown',e=>{
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if(e.key==='ArrowRight'){setPlaying(false);show(cur+1);}
+  else if(e.key==='ArrowLeft'){setPlaying(false);show(cur-1);}
+  else if(e.key===' '&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();setPlaying(!timer);}
+});
+
+/* ---------- operations ---------- */
+function err(t){$('err').textContent=t||'';}
+function load(newSteps,label,finish,at,autoplay){
+  setPlaying(false);
+  steps=newSteps; onFinish=finish||null;
+  $('opname').textContent=label;
+  show(at==='end'?steps.length-1:0);
+  if(autoplay) setPlaying(true);
+}
+function parseArr(){
+  const parts=$('arr-input').value.trim().split(/[\s,;]+/).filter(Boolean);
+  if(!parts.length) return 'Введіть хоча б одне число.';
+  if(parts.length>16) return 'Для наочності — не більше 16 чисел (зараз '+parts.length+').';
+  const bad=parts.find(p=>!Number.isInteger(Number(p)));
+  if(bad!==undefined) return 'Допустимі лише цілі числа: «'+bad+'» не підходить.';
+  const nums=parts.map(Number);
+  if(nums.some(x=>Math.abs(x)>99999)) return 'Числа мають бути в межах ±99 999, щоб уміститись у вузлах.';
+  return nums;
+}
+function runBuild(at,autoplay){
+  const r=parseArr(); if(typeof r==='string'){err(r);return false;} err('');
+  A0=r; N=pow2(A0.length); A=A0.concat(new Array(N-A0.length).fill(0));
+  layout();
+  const st=traceBuild(); seg=st[st.length-1].vals.slice();
+  $('in-l').max=N; $('in-r').max=N; $('in-i').max=N-1;
+  if(at!==null) load(st,'build',null,at,autoplay);
+  return true;
+}
+function runSum(at,autoplay){
+  const Lq=+$('in-l').value, Rq=+$('in-r').value;
+  if(!Number.isInteger(Lq)||!Number.isInteger(Rq)||Lq<0||Rq>N||Lq>=Rq){err('Потрібно 0 ≤ l < r ≤ '+N+' (напівінтервал [l, r) у масиві довжини '+N+').');return;}
+  err(''); load(traceSum(Lq,Rq),'sum('+Lq+', '+Rq+')',null,at,autoplay);
+}
+function runUpdate(at,autoplay){
+  const i=+$('in-i').value, v=+$('in-v').value;
+  if(!Number.isInteger(i)||i<0||i>=N){err('Індекс ind має бути від 0 до '+(N-1)+'.');return;}
+  if(!Number.isInteger(v)||Math.abs(v)>99999){err('Значення val має бути цілим у межах ±99 999.');return;}
+  err('');
+  const st=traceUpdate(i,v), fin=st[st.length-1].vals.slice();
+  load(st,'update('+i+', '+v+')',()=>{ seg=fin; A[i]=v; if(i<A0.length) A0[i]=v; $('arr-input').value=A0.join(' '); $('cur-arr').textContent=A.join(' '); },at,autoplay);
+}
+$('btn-build').onclick=()=>runBuild(0,false);
+$('btn-sum').onclick=()=>runSum(0,false);
+$('btn-upd').onclick=()=>runUpdate(0,false);
+$('arr-input').addEventListener('keydown',e=>{if(e.key==='Enter') runBuild(0,false);});
+[['in-l','btn-sum'],['in-r','btn-sum'],['in-i','btn-upd'],['in-v','btn-upd']].forEach(([i,b])=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter') $(b).click();}));
+document.querySelectorAll('[data-arr]').forEach(b=>b.onclick=()=>{ $('arr-input').value=b.dataset.arr; runBuild(0,false); });
+document.querySelectorAll('[data-sum]').forEach(b=>b.onclick=()=>{ const [l,r]=b.dataset.sum.split(','); $('in-l').value=l; $('in-r').value=r==='N'?N:Math.min(+r,N); if(+$('in-l').value>=+$('in-r').value) $('in-l').value=0; runSum(0,false); });
+document.querySelectorAll('[data-upd]').forEach(b=>b.onclick=()=>{ const [i,v]=b.dataset.upd.split(','); $('in-i').value=i==='last'?A0.length-1:Math.min(+i,N-1); $('in-v').value=v; runUpdate(0,false); });
+
+/* ---------- tabs (routed on #build / #sum / #update) ---------- */
+function selectFn(name){
+  if(!FOCUS[name]) name='build';
+  fn=name;
+  document.querySelectorAll('.ftab').forEach(t=>t.setAttribute('aria-selected',t.dataset.fn===fn));
+  document.querySelectorAll('[data-for]').forEach(el=>{ el.hidden=!el.dataset.for.split(' ').includes(fn); });
+  err(''); renderLegend(); renderCode();
+  if(fn==='build') load(traceBuild(),'build',null,0,false);
+  else if(fn==='sum') runSum(0,false);
+  else runUpdate(0,false);
+}
+document.querySelectorAll('.ftab').forEach(t=>t.onclick=()=>{ if(location.hash!=='#'+t.dataset.fn) location.hash=t.dataset.fn; else selectFn(t.dataset.fn); });
+document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{ location.hash=b.dataset.goto; });
+window.addEventListener('hashchange',()=>selectFn(location.hash.slice(1)));
+$('cv-fn').onclick=()=>{codeAll=false;renderCode();};
+$('cv-all').onclick=()=>{codeAll=true;renderCode();};
+
+runBuild(null);
+selectFn(location.hash.slice(1)||'build');
+})();
+</script>
+
+</body></html>
