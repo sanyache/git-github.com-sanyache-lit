@@ -110,6 +110,13 @@ window.LESSONS = {
       file: "cpp/presentations/graph-intro.html"
     },
     {
+      id: "cpp-segment-tree",
+      type: "visual",
+      title: "Дерево відрізків",
+      desc: "Segment tree покроково: побудова build, сума на відрізку sum і зміна елемента update — дерево, пояснення та код на C++.",
+      file: "cpp/visual/segment-tree.html"
+    },
+    {
       id: "cpp-dp-test",
       type: "game",
       title: "Тест з динамічного програмування",
