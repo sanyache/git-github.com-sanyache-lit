@@ -180,7 +180,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .code .kw{color:var(--kw)}.code .ty{color:var(--ty)}.code .cm{color:var(--cm);font-style:italic}.code .nu{color:var(--nu)}
 .code .diff{text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:3px}
 a{color:var(--acc)}
-.src{font-size:12.5px;font-family:var(--f-mono)}
+.vtog{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.vtog button{border:0;background:var(--surface);color:var(--muted);font:600 12px var(--f-mono);padding:6px 10px;cursor:pointer}
+.vtog button+button{border-left:1px solid var(--line)}
+.vtog button[aria-pressed="true"]{background:var(--acc);color:var(--on-acc)}
 
 /* compare */
 .compare{margin-top:14px}
@@ -295,7 +298,7 @@ a{color:var(--acc)}
       </section>
 
       <section class="card p-code" aria-label="Код">
-        <div class="card-h"><h2 id="code-name">dfs.cpp</h2><a class="src" id="code-link" href="https://github.com/sanyache/lecture_c/blob/main/graph/dfs.cpp" target="_blank" rel="noopener">GitHub ↗</a></div>
+        <div class="card-h"><h2 id="code-name">dfs.cpp</h2><div class="vtog" role="group" aria-label="Скільки коду показувати"><button type="button" id="v-fn" aria-pressed="true">Функція</button><button type="button" id="v-full" aria-pressed="false">Увесь файл</button></div></div>
         <pre class="code" id="code"></pre>
       </section>
     </div>
@@ -351,7 +354,55 @@ const ADJ = Array.from({length:V},()=>[]);
 for (const [a,b] of EDGES){ ADJ[a].push(b); ADJ[b].push(a); }
 
 const CODE = {
-  dfs:{file:'dfs.cpp', url:'https://github.com/sanyache/lecture_c/blob/main/graph/dfs.cpp', first:6, src:
+  dfs:{file:'dfs.cpp', first:6, full:`#include<iostream>
+#include<vector>
+
+using namespace std;
+
+void dfs(vector<vector <int>> adj, int start){
+    vector<bool> visited (adj.size(), false);
+    vector<int> vertex_stack;
+    vertex_stack.push_back(start);
+    visited[start] = true;
+
+    while (!vertex_stack.empty()){
+        int current = vertex_stack.back();
+        cout<<current<<' ';
+        vertex_stack.pop_back();
+        for(auto vertex: adj[current]){
+            if(!visited[vertex]){
+                visited[vertex] = true;
+                vertex_stack.push_back(vertex);
+            }
+        }
+    }
+}
+
+// Function to add an edge to the graph
+void add_adj(vector<vector <int>> &adj, int first, int second){
+    adj[first].push_back(second);
+    adj[second].push_back(first);
+}
+
+int main(){
+
+    // Number of vertices in the graph
+    int V = 7;
+    // Adjacency list representation of the graph
+    vector<vector <int>> adj(V);
+
+     // Add edges to the graph
+    add_adj(adj, 0, 1);
+    add_adj(adj, 0, 2);
+    add_adj(adj, 1, 3);
+    add_adj(adj, 1, 4);
+    add_adj(adj, 1, 5);
+    add_adj(adj, 5, 2);
+    add_adj(adj, 6, 2);
+    // call the function dfs with start vertex 0
+    dfs(adj, 0);
+    return 0;
+}`, src:
 `void dfs(vector<vector <int>> adj, int start){
     vector<bool> visited (adj.size(), false);
     vector<int> vertex_stack;
@@ -370,7 +421,58 @@ const CODE = {
         }
     }
 }`, diff:[13,15]},
-  bfs:{file:'bfs.cpp', url:'https://github.com/sanyache/lecture_c/blob/main/graph/bfs.cpp', first:7, src:
+  bfs:{file:'bfs.cpp', first:7, full:`#include<iostream>
+#include<queue>
+#include<vector>
+
+using namespace std;
+
+void bfs(vector<vector <int>> &adj, int start){
+    queue <int> q;
+    vector <bool> visited (adj.size(), false);
+    q.push(start);
+    visited[start] = true;
+
+    // Iterate over the queue
+    while (!q.empty()){
+        // Print vertex and delete from gead of queue
+        int current = q.front();
+        cout<<q.front()<<' ';
+        q.pop();
+        // Iterate over the vector in vector[current]
+        for(auto vertex: adj[current]){
+            if (!visited[vertex]){
+                // mark the vertex as a visited and add to the queue
+                visited[vertex] = true;
+                q.push(vertex);
+            }
+        }
+    }
+}
+// Function to add an edge to the graph
+void add_adj(vector<vector <int>> &adj, int first, int second){
+    adj[first].push_back(second);
+    adj[second].push_back(first);
+}
+int main(){
+
+    // Number of vertices in the graph
+    int V = 7;
+    // Adjacency list representation of the graph
+    vector<vector <int>> adj(V);
+
+     // Add edges to the graph
+    add_adj(adj, 0, 1);
+    add_adj(adj, 0, 2);
+    add_adj(adj, 1, 3);
+    add_adj(adj, 1, 4);
+    add_adj(adj, 1, 5);
+    add_adj(adj, 5, 2);
+    add_adj(adj, 6, 2);
+    // call the function bfs with start vertex 0
+    bfs(adj, 0);
+    return 0;
+}`, src:
 `void bfs(vector<vector <int>> &adj, int start){
     queue <int> q;
     vector <bool> visited (adj.size(), false);
@@ -394,7 +496,7 @@ const CODE = {
     }
 }`, diff:[16,18]}
 };
-// real line numbers of the source files on GitHub
+// real line numbers of the source files dfs.cpp / bfs.cpp
 const LINES = {
   dfs:{init:[7,8],pushStart:[9],markStart:[10],while:[12],take:[13],cout:[14],pop:[15],skip:[16,17],check:[16,17],mark:[18],push:[19],end:[23]},
   bfs:{init:[8,9],pushStart:[10],markStart:[11],while:[14],take:[16],cout:[17],pop:[18],skip:[20,21],check:[20,21],mark:[23],push:[24],end:[28]}
@@ -511,19 +613,28 @@ function highlight(line){
   if (last < line.length) frag.append(line.slice(last));
   return frag;
 }
-let codeLines = {};
+let codeLines = {}, codeView = 'fn';
 function buildCode(mode){
   const c = CODE[mode], pre = $('#code'); pre.textContent = ''; codeLines = {};
-  c.src.split('\n').forEach((ln, i) => {
-    const n = c.first + i, row = document.createElement('span'); row.className = 'ln';
+  const full = codeView === 'full', base = full ? 1 : c.first;
+  (full ? c.full : c.src).split('\n').forEach((ln, i) => {
+    const n = base + i, row = document.createElement('span'); row.className = 'ln';
     const no = document.createElement('span'); no.className = 'no'; no.textContent = n;
     const ind = ln.match(/^\s*/)[0];
     const body = document.createElement('span'); body.append(highlight(ln.slice(ind.length)));
     if (c.diff.includes(n)) body.className = 'diff';
     row.append(no, ind, body); pre.append(row); codeLines[n] = row;
   });
-  $('#code-name').textContent = c.file; $('#code-link').href = c.url;
+  $('#code-name').textContent = c.file;
+  $('#v-fn').setAttribute('aria-pressed', !full); $('#v-full').setAttribute('aria-pressed', full);
 }
+function setCodeView(v){
+  codeView = v; buildCode(mode);
+  if (steps[idx]) steps[idx].lines.forEach(n => codeLines[n] && codeLines[n].classList.add('hl'));
+  const h = $('#code .ln.hl'); if (h) h.scrollIntoView({block:'nearest'});
+}
+$('#v-fn').onclick = () => setCodeView('fn');
+$('#v-full').onclick = () => setCodeView('full');
 
 /* ---------- state ---------- */
 let mode = 'dfs', start = 0, steps = [], idx = 0, timer = null;
