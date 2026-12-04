@@ -627,7 +627,7 @@ function finish(){
 async function sendResult(){
   if(!window.RESULTS_URL || !S || !S.finished) return;
   const st=S; st.send="sending"; save(); showSend();
-  const data={ test:"Тест з динамічного програмування (C++)", name:st.name, cls:st.cls,
+  const data={ test:TEST_NAME, code:ACCESS, name:st.name, cls:st.cls,
     variant:`${st.seed} (${st.mode==="control"?"контроль":"тренування"})`,
     blocks:BLOCKS.map(b=>({title:`${b.id}. ${b.title}`, got:blockScore(b.id).got})).concat([{title:"Оцінка (12-бальна)", got:gradeOf(st.total)}]),
     total:st.total, max:100, startedAt:new Date(st.started).toISOString(), finishedAt:new Date(st.finished).toISOString() };
@@ -704,8 +704,54 @@ function renderResults(){
   $("#again").onclick=e=>{ if(!sure){ sure=true; e.target.textContent="Точно? Результат на цьому пристрої зникне"; return; } store.clear(); S=null; Q=[]; render(); };
 }
 
+/* ---------- код доступу від учителя (аркуш «Доступ» у таблиці результатів) ---------- */
+const TEST_NAME = "Тест з динамічного програмування (C++)";
+const CODE_KEY = "dp-test-access";
+let ACCESS = "";
+const sess = {
+  get(){ try{ return sessionStorage.getItem(CODE_KEY)||""; }catch(e){ return ""; } },
+  set(v){ try{ sessionStorage.setItem(CODE_KEY, v); }catch(e){} }
+};
+function renderGate(){
+  updateBarHidden();
+  app.innerHTML = `
+  <section class="screen stack" style="padding-top:28px">
+    <div class="stack" style="gap:10px">
+      <div class="eyebrow">Інформатика · C++</div>
+      <h1>Динамічне програмування</h1>
+      <p class="muted">Щоб почати тест, введіть код доступу, який дав учитель.</p>
+    </div>
+    <form class="panel stack" id="gateForm" novalidate>
+      <label class="field">Код доступу<input class="text" id="fCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"></label>
+      <p class="warn" id="gateErr" role="alert" hidden></p>
+      <div class="actions"><button class="btn" type="submit" id="gateBtn">Увійти</button></div>
+    </form>
+  </section>`;
+  $("#fCode").focus();
+  $("#gateForm").onsubmit = async e => {
+    e.preventDefault();
+    const code=$("#fCode").value.trim(), err=$("#gateErr"), btn=$("#gateBtn");
+    if(!code){ err.textContent="Введіть код доступу."; err.hidden=false; return; }
+    btn.disabled=true; btn.textContent="Перевіряємо…"; err.hidden=true;
+    let r=null;
+    try{
+      const res=await fetch(`${window.RESULTS_URL}?action=check&test=${encodeURIComponent(TEST_NAME)}&code=${encodeURIComponent(code)}`);
+      r=await res.json();
+    }catch(x){ r=null; }
+    btn.disabled=false; btn.textContent="Увійти";
+    if(r && r.ok){ ACCESS=code; sess.set(code); render(); return; }
+    err.textContent = !r ? "Не вдалося перевірити код. Перевірте інтернет і спробуйте ще раз."
+      : r.reason==="closed" ? "Тест зараз закритий. Зачекайте, поки вчитель його відкриє."
+      : "Код доступу невірний.";
+    err.hidden=false; $("#fCode").select();
+  };
+}
+function updateBarHidden(){ const b=$("#bar"); if(b) b.hidden=true; }
+
 /* boot */
-render();
+if(!window.RESULTS_URL){ render(); }
+else if(sess.get()){ ACCESS=sess.get(); render(); }
+else renderGate();
 window.__dpTest = { buildQuestions, fraction, award, hopper, knapsack, stairs, robot };
 })();
 </script>
