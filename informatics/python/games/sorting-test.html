@@ -625,12 +625,7 @@ function csv(){
 
 /* ---------- Код доступу від учителя (аркуш «Доступ» у таблиці результатів) ---------- */
 const TEST_NAME = "Алгоритми сортування (Python)";
-const CODE_KEY = "sortTest.access";
 let ACCESS = "";
-const sess = {
-  get(){ try{ return sessionStorage.getItem(CODE_KEY)||""; }catch(e){ return ""; } },
-  set(v){ try{ sessionStorage.setItem(CODE_KEY, v); }catch(e){} }
-};
 function screenGate(){
   $("#bar").hidden=true;
   show(`<div class="stack">
@@ -656,7 +651,7 @@ function screenGate(){
       r=await res.json();
     }catch(x){ r=null; }
     btn.disabled=false; btn.textContent="Увійти";
-    if(r && r.ok){ ACCESS=code; sess.set(code); screenStart(); return; }
+    if(r && r.ok){ ACCESS=code; screenStart(); return; }
     err.textContent = !r ? "Не вдалося перевірити код. Перевірте інтернет і спробуйте ще раз."
       : r.reason==="closed" ? "Тест зараз закритий. Зачекайте, поки вчитель його відкриє."
       : "Код доступу невірний.";
@@ -666,7 +661,6 @@ function screenGate(){
 
 /* ---------- Старт ---------- */
 if(!window.RESULTS_URL) screenStart();
-else if(sess.get()){ ACCESS=sess.get(); screenStart(); }
 else screenGate();
 $("#teacherBtn").onclick=screenTeacher;
 (async()=>{
