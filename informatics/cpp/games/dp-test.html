@@ -706,12 +706,7 @@ function renderResults(){
 
 /* ---------- код доступу від учителя (аркуш «Доступ» у таблиці результатів) ---------- */
 const TEST_NAME = "Тест з динамічного програмування (C++)";
-const CODE_KEY = "dp-test-access";
 let ACCESS = "";
-const sess = {
-  get(){ try{ return sessionStorage.getItem(CODE_KEY)||""; }catch(e){ return ""; } },
-  set(v){ try{ sessionStorage.setItem(CODE_KEY, v); }catch(e){} }
-};
 function renderGate(){
   updateBarHidden();
   app.innerHTML = `
@@ -739,7 +734,7 @@ function renderGate(){
       r=await res.json();
     }catch(x){ r=null; }
     btn.disabled=false; btn.textContent="Увійти";
-    if(r && r.ok){ ACCESS=code; sess.set(code); render(); return; }
+    if(r && r.ok){ ACCESS=code; render(); return; }
     err.textContent = !r ? "Не вдалося перевірити код. Перевірте інтернет і спробуйте ще раз."
       : r.reason==="closed" ? "Тест зараз закритий. Зачекайте, поки вчитель його відкриє."
       : "Код доступу невірний.";
@@ -750,7 +745,6 @@ function updateBarHidden(){ const b=$("#bar"); if(b) b.hidden=true; }
 
 /* boot */
 if(!window.RESULTS_URL){ render(); }
-else if(sess.get()){ ACCESS=sess.get(); render(); }
 else renderGate();
 window.__dpTest = { buildQuestions, fraction, award, hopper, knapsack, stairs, robot };
 })();
