@@ -535,7 +535,7 @@ async function finish(){
 
 /* Надсилання результату в Google-таблицю (адреса — у informatics/results-config.js) */
 async function sendToSheet(rec){
-  const data={ test:"Алгоритми сортування (Python)", name:rec.name, cls:rec.cls, variant:rec.variant,
+  const data={ test:TEST_NAME, code:ACCESS, name:rec.name, cls:rec.cls, variant:rec.variant,
     blocks:BLOCKS.map((b,i)=>({title:b, got:rec.blocks[i]})), total:rec.total, max:rec.max,
     startedAt:rec.startedAt, finishedAt:rec.finishedAt };
   const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),15000);
@@ -623,8 +623,51 @@ function csv(){
   return [head.map(q).join(";")].concat(teacherRows.map(r=>[r.name,r.cls,r.variant,...(r.blocks||[]).map(fmt),fmt(+r.total||0),r.finishedAt].map(q).join(";"))).join("\n");
 }
 
+/* ---------- Код доступу від учителя (аркуш «Доступ» у таблиці результатів) ---------- */
+const TEST_NAME = "Алгоритми сортування (Python)";
+const CODE_KEY = "sortTest.access";
+let ACCESS = "";
+const sess = {
+  get(){ try{ return sessionStorage.getItem(CODE_KEY)||""; }catch(e){ return ""; } },
+  set(v){ try{ sessionStorage.setItem(CODE_KEY, v); }catch(e){} }
+};
+function screenGate(){
+  $("#bar").hidden=true;
+  show(`<div class="stack">
+    <div class="stack" style="gap:8px">
+      <span class="eyebrow">Інформатика · 9 клас · Python</span>
+      <h1>Алгоритми сортування</h1>
+      <p class="muted">Щоб почати тест, введіть код доступу, який дав учитель.</p>
+    </div>
+    <form class="card stack" id="gateForm" novalidate>
+      <label class="field" for="fCode">Код доступу<input type="text" id="fCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"></label>
+      <p class="err" id="gateErr" role="alert" hidden></p>
+      <div class="row end"><button class="primary" type="submit" id="gateBtn">Увійти</button></div>
+    </form></div>`);
+  $("#fCode").focus();
+  $("#gateForm").addEventListener("submit", async e=>{
+    e.preventDefault();
+    const code=$("#fCode").value.trim(), err=$("#gateErr"), btn=$("#gateBtn");
+    if(!code){ err.textContent="Введіть код доступу."; err.hidden=false; return; }
+    btn.disabled=true; btn.textContent="Перевіряємо…"; err.hidden=true;
+    let r=null;
+    try{
+      const res=await fetch(`${window.RESULTS_URL}?action=check&test=${encodeURIComponent(TEST_NAME)}&code=${encodeURIComponent(code)}`);
+      r=await res.json();
+    }catch(x){ r=null; }
+    btn.disabled=false; btn.textContent="Увійти";
+    if(r && r.ok){ ACCESS=code; sess.set(code); screenStart(); return; }
+    err.textContent = !r ? "Не вдалося перевірити код. Перевірте інтернет і спробуйте ще раз."
+      : r.reason==="closed" ? "Тест зараз закритий. Зачекайте, поки вчитель його відкриє."
+      : "Код доступу невірний.";
+    err.hidden=false; $("#fCode").select();
+  });
+}
+
 /* ---------- Старт ---------- */
-screenStart();
+if(!window.RESULTS_URL) screenStart();
+else if(sess.get()){ ACCESS=sess.get(); screenStart(); }
+else screenGate();
 $("#teacherBtn").onclick=screenTeacher;
 (async()=>{
   if(!window.claude?.use) return;
