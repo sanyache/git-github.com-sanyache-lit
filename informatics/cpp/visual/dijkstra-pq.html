@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дейкстра з пріоритетною чергою</title>
+<meta name="claude:search" content="Покрокова візуалізація алгоритму Дейкстри на C++ з priority_queue. Кожен крок підсвічує рядок коду функції shortest_path, показує граф із поточними відстанями, масив dist, чергу з пріоритетом як піраміду-дерево (бінарну купу) і як масив, а також змінні. Можна гортати кроки, запускати автопрогравання, обирати стартову вершину і відкривати весь програмний код.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a lecture demo, clear and calm
+   IDEA a debugger stepping through shortest_path: highlighted line, watch window, heap memory
+   PICTURE the heap drawn as a pyramid over its array, with the graph beside it
+   COLOUR white ground, ink, signal green for the active step, red for a skipped stale entry
+   TYPE Space Grotesk headings + Inter text + JetBrains Mono code
+   LAYOUT laptop: graph, dist, pyramid, array left; code and variables right; phone: sticky bar, then graph, dist, pyramid, array, code, variables */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f2eb);--mute:light-dark(#56655d,#94a99d);--mist:light-dark(#eafaf2,#0e2118);--line:light-dark(#d3e2d9,#21382b);--green:light-dark(#00a862,#2fd08a);--greenInk:light-dark(#ffffff,#04140c);--red:light-dark(#d32f45,#ff7083);--redBg:light-dark(#fdecef,#3a1219);--card:light-dark(#ffffff,#0a1911)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:180px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;text-wrap:balance}
+h2{font-size:19px;line-height:1.2}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+.band{padding:clamp(22px,3vw,40px) max(4vw,16px) 14px}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px 32px;align-items:end;max-width:1320px;margin:0 auto}
+.head p{margin:10px 0 0;color:var(--mute);max-width:62ch}
+.warn{border-left:4px solid var(--red);background:var(--redBg);padding:12px 14px;border-radius:0 8px 8px 0;font-size:15px}
+.warn b{color:var(--red)}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-block:1px solid var(--line);padding:10px max(4vw,16px)}
+.barIn{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;align-items:center}
+.btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--green)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+button.pri{background:var(--green);border-color:var(--green);color:var(--greenInk);min-width:92px}
+button svg{width:16px;height:16px;vertical-align:-3px;fill:currentColor}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--mute)}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--green);height:44px}
+.now{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline}
+.step{font:600 15px Inter,sans-serif;white-space:nowrap;color:var(--mute)}
+.cur{font-size:14px;background:var(--mist);border-radius:6px;padding:4px 10px;overflow-x:auto;white-space:pre}
+.msg{grid-column:1/-1;font-size:16px;min-height:2.4em}
+.msg.skip{color:var(--red);font-weight:600}
+.main{max-width:1320px;margin:0 auto;padding:18px max(4vw,16px) 40px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"graph code" "dist code" "heap vars" "arr vars";align-items:start}
+.panel{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ph span{color:var(--mute);font-size:14px}
+#pCode{grid-area:code}#pGraph{grid-area:graph}#pHeap{grid-area:heap}#pVars{grid-area:vars}#pDist{grid-area:dist}#pArr{grid-area:arr}
+.code{background:var(--mist);border-radius:8px;padding:10px 0;font-size:14px;line-height:1.6;overflow:auto}
+.full .code{max-height:640px}
+.ln{display:flex;white-space:pre;padding-right:14px;min-width:max-content}
+.ln i{font-style:normal;color:var(--mute);width:3.2em;text-align:right;padding-right:12px;flex:none;user-select:none}
+.ln.out{display:none}
+.full .ln.out{display:flex;opacity:.72}
+.ln.on{background:color-mix(in srgb,var(--green) 22%,transparent);box-shadow:inset 4px 0 var(--green)}
+.ln.on.skip{background:var(--redBg);box-shadow:inset 4px 0 var(--red)}
+.k{color:light-dark(#7a2fb8,#c79bff)}.t{color:light-dark(#00835a,#58e0a2)}.n{color:light-dark(#b0452a,#ffa587)}.s{color:light-dark(#a3550a,#f3c27a)}.p{color:light-dark(#2363b8,#86b9ff)}
+.fig{position:relative}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#gWrap{height:300px}
+#hWrap{height:230px}
+svg text{font-family:"JetBrains Mono",monospace;paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.arr{display:flex;flex-wrap:wrap;gap:6px}
+.cell{border:1px solid var(--line);border-radius:6px;padding:4px 8px 5px;text-align:center;font-size:14px;min-width:74px}
+.cell small{display:block;color:var(--mute);font:13px Inter,sans-serif}
+.cell.top{border:2px solid var(--green)}
+.cell.hot{background:var(--green);color:var(--greenInk);border-color:var(--green)}
+.cell.hot small{color:inherit}
+.empty{color:var(--mute);font-size:15px;padding:6px 0}
+.pop{margin-top:12px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{font-family:"JetBrains Mono",monospace;font-size:14px;border:1px dashed var(--green);border-radius:6px;padding:2px 8px}
+.chip.skip{border-color:var(--red);color:var(--red)}
+.vars{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font-size:15px}
+.vars dt{font-family:"JetBrains Mono",monospace;color:var(--mute)}
+.vars dd{margin:0;font-family:"JetBrains Mono",monospace;font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:center;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;color:var(--mute);font-weight:600;padding-right:8px}
+td.done{font-weight:700}
+td.chg{background:var(--green);color:var(--greenInk);border-radius:4px}
+.outp{margin:12px 0 0;background:var(--mist);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.45}
+.note{color:var(--mute);font-size:14px;margin:10px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+@media(max-width:1100px){.main{grid-template-columns:minmax(0,1fr);grid-template-areas:"graph" "dist" "heap" "arr" "code" "vars"}.head{grid-template-columns:minmax(0,1fr)}html{scroll-padding-top:220px}}
+@media(max-width:600px){.barIn{grid-template-columns:minmax(0,1fr)}.spdL,#spd{display:none}.bar{padding-block:8px}.msg{min-height:0}.btns button{padding:0 10px}.lbl{display:none}#gWrap{height:250px}#hWrap{height:200px}table{font-size:13px}th,td{padding:6px 2px}.msg{font-size:15px}.cell{min-width:64px}}
+@media(prefers-reduced-motion:no-preference){.ln,.cell,td{transition:background-color .25s}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="head">
+  <div>
+   <h1>Дейкстра з пріоритетною чергою</h1>
+   <p>Покрокове виконання функції <code>shortest_path</code>: який рядок працює зараз, що лежить у <code>priority_queue</code> (піраміда-дерево і масив купи) і як змінюється <code>dist</code>.</p>
+  </div>
+  <div class="warn"><b>Лише додатні ваги.</b> Алгоритм Дейкстри правильний тільки для ребер з вагою ≥ 0. Якщо є від'ємна вага, вершина, яку вже визнали остаточною, може пізніше отримати коротший шлях, і відповідь буде хибною. Для від'ємних ваг потрібен алгоритм Беллмана–Форда.</div>
+ </div>
+</header>
+
+<div class="bar" id="bar">
+ <div class="barIn">
+  <div class="btns">
+   <button id="bFirst" aria-label="На початок"><svg viewBox="0 0 16 16"><path d="M2 2h2v12H2zM14 2v12L5 8z"/></svg><span class="lbl"> Початок</span></button>
+   <button id="bPrev" aria-label="Попередній крок"><svg viewBox="0 0 16 16"><path d="M11 2v12L3 8z"/></svg><span class="lbl"> Назад</span></button>
+   <button id="bPlay" class="pri">Пуск</button>
+   <button id="bNext" aria-label="Наступний крок"><span class="lbl">Далі </span><svg viewBox="0 0 16 16"><path d="M5 2v12l8-6z"/></svg></button>
+  </div>
+  <div class="ctl">
+   <input type="range" id="rng" min="0" value="0" aria-label="Номер кроку">
+   <label for="spd" class="spdL">Швидкість</label>
+   <select id="spd"><option value="1600">повільно</option><option value="900" selected>звичайно</option><option value="400">швидко</option></select>
+   <label for="st">Старт</label>
+   <select id="st"></select>
+  </div>
+  <div class="now"><span class="step" id="stepN"></span><code class="cur" id="curLine"></code></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+ </div>
+</div>
+
+<main class="main" id="main">
+ <section class="panel" id="pGraph">
+  <div class="ph"><h2>Граф</h2><span>число в рамці = dist</span></div>
+  <div class="fig" id="gWrap"><svg id="gSvg" role="img" aria-label="Граф з 9 вершин і поточними відстанями"></svg></div>
+  <div class="legend"><span><b style="background:var(--green)"></b>поточна вершина</span><span><b style="background:var(--ink)"></b>відстань остаточна</span><span><b style="border:2px solid var(--mute)"></b>ще в обробці</span></div>
+ </section>
+
+ <section class="panel" id="pDist">
+  <div class="ph"><h2>Масив dist</h2><span>∞ = INF = 0x3f3f3f3f</span></div>
+  <div class="scroll"><table id="dist"></table></div>
+  <pre class="outp" id="out"></pre>
+ </section>
+
+ <section class="panel" id="pHeap">
+  <div class="ph"><h2>Піраміда: priority_queue як дерево</h2><span id="hInfo"></span></div>
+  <div class="fig" id="hWrap"><svg id="hSvg" role="img" aria-label="Черга з пріоритетом у вигляді піраміди-дерева"></svg></div>
+  <p class="note">Пара (−dist, вершина). std::priority_queue — це max-heap, тому мінус робить найменшу відстань найбільшою парою, і вона опиняється на вершині піраміди.</p>
+ </section>
+
+ <section class="panel" id="pArr">
+  <div class="ph"><h2>Масив черги з пріоритетом</h2><span>так купа лежить у пам'яті</span></div>
+  <div class="arr" id="arr"></div>
+  <div class="pop" id="pop"></div>
+  <p class="note">Діти елемента [i] лежать у [2i+1] і [2i+2], батько — у [(i−1)/2].</p>
+ </section>
+
+ <section class="panel" id="pCode">
+  <div class="ph"><h2 id="codeTitle">Функція shortest_path</h2>
+   <div class="btns"><button id="bFull" aria-pressed="false">Показати весь код</button></div></div>
+  <div class="code mono" id="code"></div>
+  <p class="note">Рядок 27 перевіряє застарілі записи: якщо пара з черги має більшу відстань, ніж уже відома <code>dist[vertex]</code>, вершину пропускаємо.</p>
+ </section>
+
+ <section class="panel" id="pVars">
+  <div class="ph"><h2>Змінні</h2></div>
+  <dl class="vars" id="vars"></dl>
+ </section>
+</main>
+
+<script type="text/plain" id="src">
+#include<iostream>
+#include<vector>
+#include<queue>
+
+using namespace std;
+
+#define INF 0x3f3f3f3f
+
+
+typedef pair<int, int> intPair;
+
+void addEdge(vector<intPair> adj[], int u, int v, int wt){
+
+    adj[u].push_back(make_pair(v, wt));
+    adj[v].push_back(make_pair(u, wt));
+}
+
+void shortest_path(vector<intPair> adj[], int n, int start){
+    priority_queue<intPair>pq;
+    vector<int> dist (n, INF);
+    dist[start] = 0;
+    pq.push(make_pair(0, start));
+    while(!pq.empty()){
+        intPair min_dist = pq.top();
+        int vertex = min_dist.second;
+        pq.pop();
+        if(-min_dist.first > dist[vertex]) continue;
+        for(auto adjacent: adj[vertex]){
+            int wt = adjacent.second;
+            if(dist[adjacent.first] > dist[vertex] + wt){
+                dist[adjacent.first] = dist[vertex] + wt;
+                pq.push(make_pair(-1*dist[adjacent.first], adjacent.first));
+            }
+        }
+    }
+    for(int i=0; i<n; i++){
+        cout<<i<<' '<<dist[i]<<'\n';
+    }
+}
+
+int main(){
+
+    int n = 9;
+    vector<intPair> adj[n];
+
+    addEdge(adj, 0, 1, 4);
+    addEdge(adj, 0, 7, 8);
+    addEdge(adj, 1, 2, 8);
+    addEdge(adj, 1, 7, 11);
+    addEdge(adj, 2, 3, 7);
+    addEdge(adj, 2, 8, 2);
+    addEdge(adj, 2, 5, 4);
+    addEdge(adj, 3, 4, 9);
+    addEdge(adj, 3, 5, 14);
+    addEdge(adj, 4, 5, 10);
+    addEdge(adj, 5, 6, 2);
+    addEdge(adj, 6, 7, 1);
+    addEdge(adj, 6, 8, 6);
+    addEdge(adj, 7, 8, 7);
+
+    shortest_path(adj, n, 0);
+    return 0;
+}
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const INF=0x3f3f3f3f, N=9, FN=[18,39];
+const E=[[0,1,4],[0,7,8],[1,2,8],[1,7,11],[2,3,7],[2,8,2],[2,5,4],[3,4,9],[3,5,14],[4,5,10],[5,6,2],[6,7,1],[6,8,6],[7,8,7]];
+const adj=Array.from({length:N},()=>[]);
+for(const [u,v,w] of E){adj[u].push([v,w]);adj[v].push([u,w]);}
+const POS=[[0,.5],[.2,0],[.45,0],[.7,0],[.93,.5],[.7,1],[.45,1],[.2,1],[.36,.5]];
+const LAB=[[-30,5],[0,-27],[0,-27],[0,-27],[30,5],[0,33],[0,33],[0,33],[-30,5]];
+const fmt=d=>d>=INF?'∞':String(d);
+const pr=p=>`(${p[0]}, ${p[1]})`;
+
+const less=(a,b)=>a[0]<b[0]||(a[0]===b[0]&&a[1]<b[1]);
+const up=(h,hole,top,val)=>{let p=Math.trunc((hole-1)/2);while(hole>top&&less(h[p],val)){h[hole]=h[p];hole=p;p=Math.trunc((hole-1)/2);}h[hole]=val;return hole;};
+const hpush=(h,val)=>{h.push(val);return up(h,h.length-1,0,val);};
+const hpop=h=>{const len=h.length,val=h[len-1];const rem=h[0];h[len-1]=h[0];let hole=0,sec=0;const L=len-1;
+ while(sec<Math.trunc((L-1)/2)){sec=2*(sec+1);if(less(h[sec],h[sec-1]))sec--;h[hole]=h[sec];hole=sec;}
+ if((L&1)===0&&sec===Math.trunc((L-2)/2)){sec=2*(sec+1);h[hole]=h[sec-1];hole=sec-1;}
+ const fin=up(h,hole,0,val);h.pop();return {rem,hole:L>0?fin:-1};};
+
+function sim(s){
+ const S=[],h=[],dist=Array(N).fill(INF),par=Array(N).fill(-1),done=[];
+ let st={};
+ const snap=(lines,msg,o={})=>S.push({lines,msg,h:h.map(p=>p.slice()),dist:dist.slice(),par:par.slice(),done:done.slice(),vars:{...st},edge:o.edge||null,hot:o.hot??-1,kind:o.kind||'',out:!!o.out,popped:o.popped||null});
+ snap([19],'Створюємо порожню чергу pq. std::priority_queue — це max-heap: нагорі завжди найбільша пара, тому відстані кладемо зі знаком мінус.');
+ snap([20],'Усі відстані dist[i] = INF, тобто ∞: жодного шляху ще не знайдено.');
+ dist[s]=0;snap([21],`Стартова вершина ${s}: dist[${s}] = 0.`);
+ const i0=hpush(h,[0,s]);snap([22],`Кладемо в чергу пару (0, ${s}).`,{hot:i0});
+ for(;;){
+  if(!h.length){st={};snap([23],'Черга порожня — цикл while завершено.');break;}
+  st={};snap([23],`Черга не порожня (елементів: ${h.length}), виконуємо тіло циклу.`);
+  const md=h[0].slice(),v=md[1];st={md,v};
+  snap([24,25],`pq.top() = ${pr(md)}: вершина ${v}, відстань ${-md[0]}. Це найменша відстань серед пар у черзі.`,{popped:md,hot:0});
+  const r=hpop(h);
+  snap([26],h.length?`pq.pop(): верхівку видалено, останній елемент масиву просіюється, щоб піраміда знову стала купою.`:'pq.pop(): верхівку видалено, черга тепер порожня.',{popped:md,hot:r.hole});
+  if(-md[0]>dist[v]){snap([27],`${-md[0]} > dist[${v}] = ${dist[v]} — застарілий запис: до вершини ${v} уже знайдено коротший шлях. continue.`,{kind:'skip',popped:md});continue;}
+  done.push(v);
+  snap([27],`${-md[0]} > dist[${v}] = ${dist[v]}? Ні. Запис актуальний, відстань до вершини ${v} остаточна. Переглядаємо сусідів.`,{popped:md});
+  for(const [u,w] of adj[v]){
+   st={md,v,a:[u,w],wt:w,sum:dist[v]+w};
+   snap([28,29],`Сусід ${u}, вага ребра wt = ${w}.`,{edge:[v,u],popped:md});
+   if(dist[u]>dist[v]+w){
+    snap([30],`dist[${u}] = ${fmt(dist[u])} > ${dist[v]} + ${w} = ${dist[v]+w}. Знайдено коротший шлях.`,{edge:[v,u],popped:md});
+    dist[u]=dist[v]+w;par[u]=v;
+    snap([31],`dist[${u}] = ${dist[u]} (через вершину ${v}).`,{edge:[v,u],popped:md});
+    const j=hpush(h,[-dist[u],u]);
+    snap([32],`pq.push(${pr([-dist[u],u])}): нова пара стає в кінець масиву і піднімається, поки вона більша за батька.`,{edge:[v,u],hot:j,popped:md});
+   }else snap([30],`dist[${u}] = ${dist[u]} ≤ ${dist[v]} + ${w} = ${dist[v]+w}. Не оновлюємо.`,{edge:[v,u],kind:'no',popped:md});
+  }
+ }
+ snap([36,37],'Друкуємо результат: номер вершини і найкоротшу відстань від старту.',{out:true});
+ return S;
+}
+
+const lines=$('src').textContent.replace(/^\n/,'').replace(/\n$/,'').split('\n');
+const KW=/^(void|int|auto|for|while|if|continue|return|typedef|using|namespace|std)$/,TY=/^(vector|pair|priority_queue|intPair)$/;
+const hl=t=>t.split(/(#\w+|<\w+>|'[^']*'|0x[0-9a-fA-F]+|\b\d+\b|\b\w+\b)/).map(x=>{
+ if(!x)return'';const e=esc(x);
+ if(/^#/.test(x)||/^<\w+>$/.test(x))return`<span class="p">${e}</span>`;
+ if(/^'/.test(x))return`<span class="s">${e}</span>`;
+ if(/^(0x|\d)/.test(x))return`<span class="n">${e}</span>`;
+ if(KW.test(x))return`<span class="k">${e}</span>`;
+ if(TY.test(x))return`<span class="t">${e}</span>`;return e;}).join('');
+$('code').innerHTML=lines.map((t,i)=>`<div class="ln${i+1<FN[0]||i+1>FN[1]?' out':''}" id="L${i+1}"><i>${i+1}</i><span>${hl(t)||' '}</span></div>`).join('');
+$('st').innerHTML=Array.from({length:N},(_,i)=>`<option value="${i}">${i}</option>`).join('');
+
+let S=sim(0),k=0,timer=null,full=false;
+const gS=$('gSvg'),hS=$('hSvg');
+
+function drawGraph(){
+ const s=S[k],W=gS.clientWidth,H=gS.clientHeight;if(!W)return;
+ const ml=48,mr=48,mt=40,mb=44,R=W<420?14:17;
+ const P=POS.map(([x,y])=>[ml+x*(W-ml-mr),mt+y*(H-mt-mb)]);
+ const cur=s.vars.v,cut=s.edge;
+ const isE=(a,b)=>cut&&((cut[0]===a&&cut[1]===b)||(cut[0]===b&&cut[1]===a));
+ const tree=(a,b)=>s.par[a]===b||s.par[b]===a;
+ let g='';
+ for(const [a,b,w] of E){
+  const [x1,y1]=P[a],[x2,y2]=P[b],on=isE(a,b);
+  const col=on?(s.kind==='no'?'var(--mute)':'var(--green)'):tree(a,b)?'color-mix(in srgb,var(--green) 55%,transparent)':'var(--line)';
+  g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${on?5:tree(a,b)?3.5:2}" ${on&&s.kind==='no'?'stroke-dasharray="6 5"':''} stroke-linecap="round"/>`;
+  g+=`<text x="${(x1+x2)/2}" y="${(y1+y2)/2+5}" text-anchor="middle" font-size="14" fill="${on?'var(--ink)':'var(--mute)'}" font-weight="${on?700:400}">${w}</text>`;
+ }
+ P.forEach(([x,y],i)=>{
+  const d=s.done.includes(i),c=i===cur;
+  const fill=c?'var(--green)':d?'var(--ink)':'var(--card)',tc=c?'var(--greenInk)':d?'var(--bg)':'var(--ink)';
+  g+=`<circle cx="${x}" cy="${y}" r="${R}" fill="${fill}" stroke="${c?'var(--green)':d?'var(--ink)':'var(--mute)'}" stroke-width="2"/>`;
+  g+=`<text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" font-weight="700" fill="${tc}" style="stroke:none">${i}</text>`;
+  const [dx,dy]=LAB[i],tx=x+dx*(R/17),ty=y+dy*(R/17),lab=fmt(s.dist[i]),bw=lab.length*9+12;
+  const chg=k>0&&S[k-1].dist[i]!==s.dist[i];
+  g+=`<rect x="${tx-bw/2}" y="${ty-13}" width="${bw}" height="22" rx="5" fill="${chg?'var(--green)':'var(--mist)'}" stroke="var(--line)"/>`;
+  g+=`<text x="${tx}" y="${ty+3}" text-anchor="middle" font-size="14" font-weight="600" fill="${chg?'var(--greenInk)':'var(--ink)'}" style="stroke:none">${lab}</text>`;
+ });
+ gS.innerHTML=g;
+}
+
+function drawHeap(){
+ const s=S[k],W=hS.clientWidth,H=hS.clientHeight;if(!W)return;
+ const h=s.h,n=h.length,L=n?Math.floor(Math.log2(n))+1:1,Ld=Math.max(3,L);
+ const top=14,rowH=(H-top-14)/Ld,yOf=l=>top+rowH*(l+.5),pad=8;
+ let g=`<polygon points="${W/2},4 ${pad},${H-4} ${W-pad},${H-4}" fill="var(--mist)" stroke="var(--line)"/>`;
+ for(let l=1;l<Ld;l++){const y=top+rowH*l,f=(y-4)/(H-8),hw=(W/2-pad)*f;g+=`<line x1="${W/2-hw}" y1="${y}" x2="${W/2+hw}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 4"/>`;}
+ const xy=i=>{const l=Math.floor(Math.log2(i+1)),p=i-(2**l-1);return[W*(p+.5)/2**l,yOf(l),l];};
+ for(let i=1;i<n;i++){const [x,y]=xy(i),[px,py]=xy(Math.trunc((i-1)/2));g+=`<line x1="${px}" y1="${py}" x2="${x}" y2="${y}" stroke="var(--mute)" stroke-width="1.5"/>`;}
+ h.forEach((p,i)=>{
+  const [x,y,l]=xy(i),slot=W/2**l,w=Math.min(86,slot-6),two=w<70,hh=two?38:28,hot=i===s.hot;
+  const fill=hot?'var(--green)':'var(--card)',tc=hot?'var(--greenInk)':'var(--ink)';
+  g+=`<rect x="${x-w/2}" y="${y-hh/2}" width="${w}" height="${hh}" rx="7" fill="${fill}" stroke="${i===0?'var(--green)':'var(--mute)'}" stroke-width="${i===0?2.5:1.2}"/>`;
+  const t=two?`<tspan x="${x}" dy="-3">${p[0]},</tspan><tspan x="${x}" dy="16">${p[1]}</tspan>`:pr(p);
+  g+=`<text x="${x}" y="${y+(two?-1:5)}" text-anchor="middle" font-size="${two?13:14}" font-weight="600" fill="${tc}" style="stroke:none">${t}</text>`;
+ });
+ if(!n)g+=`<text x="${W/2}" y="${H*.62}" text-anchor="middle" font-size="15" fill="var(--mute)">черга порожня</text>`;
+ hS.innerHTML=g;
+}
+
+function render(){
+ const s=S[k];
+ $('rng').max=S.length-1;$('rng').value=k;
+ $('stepN').textContent=`Крок ${k+1} / ${S.length}`;
+ $('curLine').textContent=s.lines.map(l=>`${l}: ${lines[l-1].trim()}`).join('   ');
+ const m=$('msg');m.textContent=s.msg;m.className='msg'+(s.kind==='skip'?' skip':'');
+ document.querySelectorAll('.ln.on').forEach(e=>e.classList.remove('on','skip'));
+ s.lines.forEach(l=>{const e=$('L'+l);e.classList.add('on');if(s.kind==='skip')e.classList.add('skip');});
+ const box=$('code'),f=$('L'+s.lines[0]);
+ if(box.scrollHeight>box.clientHeight){const t=f.offsetTop-box.offsetTop;if(t<box.scrollTop+20||t>box.scrollTop+box.clientHeight-60)box.scrollTop=t-box.clientHeight/3;}
+ const h=s.h;
+ $('hInfo').textContent=`розмір ${h.length}`;
+ $('arr').innerHTML=h.length?h.map((p,i)=>`<div class="cell mono${i===0?' top':''}${i===s.hot?' hot':''}"><small>[${i}]${i===0?' top':''}</small>${esc(pr(p))}</div>`).join(''):'<div class="empty">Масив купи порожній.</div>';
+ $('pop').innerHTML=s.popped?`<span>min_dist =</span><span class="chip${s.kind==='skip'?' skip':''}">${esc(pr(s.popped))}</span><span>${s.kind==='skip'?'застарілий, пропущено':'вершина '+s.popped[1]+', відстань '+(-s.popped[0])}</span>`:'';
+ const v=s.vars,row=(a,b)=>`<dt>${a}</dt><dd>${esc(b)}</dd>`;
+ $('vars').innerHTML=row('start',$('st').value)+row('min_dist',v.md?pr(v.md):'—')+row('vertex',v.v??'—')+row('dist[vertex]',v.v!=null?fmt(s.dist[v.v]):'—')+row('adjacent',v.a?pr(v.a):'—')+row('wt',v.wt??'—')+row('dist[vertex] + wt',v.sum??'—');
+ const prev=k?S[k-1].dist:s.dist;
+ $('dist').innerHTML=`<tr><th>i</th>${s.dist.map((_,i)=>`<th>${i}</th>`).join('')}</tr><tr><td>dist</td>${s.dist.map((d,i)=>`<td class="${s.done.includes(i)?'done':''}${prev[i]!==d?' chg':''}">${fmt(d)}</td>`).join('')}</tr><tr><td>через</td>${s.par.map(p=>`<td>${p<0?'—':p}</td>`).join('')}</tr>`;
+ $('out').textContent=s.out?s.dist.map((d,i)=>`${i} ${d}`).join('\n'):'Вивід програми з’явиться на останньому кроці.';
+ drawGraph();drawHeap();
+}
+
+const go=n=>{k=Math.max(0,Math.min(S.length-1,n));render();if(k===S.length-1)stop();};
+const stop=()=>{clearInterval(timer);timer=null;$('bPlay').textContent='Пуск';};
+const play=()=>{if(timer)return stop();if(k===S.length-1)k=0;$('bPlay').textContent='Пауза';timer=setInterval(()=>go(k+1),+$('spd').value);};
+$('bFirst').onclick=()=>{stop();go(0);};
+$('bPrev').onclick=()=>{stop();go(k-1);};
+$('bNext').onclick=()=>{stop();go(k+1);};
+$('bPlay').onclick=play;
+$('rng').oninput=e=>{stop();go(+e.target.value);};
+$('spd').onchange=()=>{if(timer){stop();play();}};
+$('st').onchange=e=>{stop();S=sim(+e.target.value);go(0);};
+$('bFull').onclick=()=>{full=!full;$('pCode').classList.toggle('full',full);$('bFull').textContent=full?'Лише shortest_path':'Показати весь код';$('bFull').setAttribute('aria-pressed',full);$('codeTitle').textContent=full?'Весь код (dijkstra_with_pq.cpp)':'Функція shortest_path';render();};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;if(e.key==='ArrowRight'){stop();go(k+1);}else if(e.key==='ArrowLeft'){stop();go(k-1);}else if(e.key===' '&&!e.target.closest('button')){e.preventDefault();play();}});
+const ro=new ResizeObserver(()=>{drawGraph();drawHeap();});ro.observe(gS);ro.observe(hS);
+go(0);
+}
+</script>
+</body>
+</html>

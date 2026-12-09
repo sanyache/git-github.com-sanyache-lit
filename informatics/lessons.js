@@ -124,6 +124,13 @@ window.LESSONS = {
       file: "cpp/visual/graph-dfs-bfs.html"
     },
     {
+      id: "cpp-dijkstra-pq",
+      type: "visual",
+      title: "Дейкстра з пріоритетною чергою",
+      desc: "Алгоритм Дейкстри покроково: граф і масив dist, priority_queue як піраміда-дерево і як масив, код функції shortest_path і змінні.",
+      file: "cpp/visual/dijkstra-pq.html"
+    },
+    {
       id: "cpp-dp-test",
       type: "game",
       title: "Тест з динамічного програмування",
