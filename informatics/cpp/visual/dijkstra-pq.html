@@ -180,13 +180,13 @@ using namespace std;
 
 typedef pair<int, int> intPair;
 
-void addEdge(vector<intPair> adj[], int u, int v, int wt){
+void addEdge(vector<vector<intPair>>& adj, int u, int v, int wt){
 
     adj[u].push_back(make_pair(v, wt));
     adj[v].push_back(make_pair(u, wt));
 }
 
-void shortest_path(vector<intPair> adj[], int n, int start){
+void shortest_path(const vector<vector<intPair>>& adj, int n, int start){
     priority_queue<intPair>pq;
     vector<int> dist (n, INF);
     dist[start] = 0;
@@ -212,7 +212,7 @@ void shortest_path(vector<intPair> adj[], int n, int start){
 int main(){
 
     int n = 9;
-    vector<intPair> adj[n];
+    vector<vector<intPair>> adj(n);
 
     addEdge(adj, 0, 1, 4);
     addEdge(adj, 0, 7, 8);
@@ -290,7 +290,7 @@ function sim(s){
 }
 
 const lines=$('src').textContent.replace(/^\n/,'').replace(/\n$/,'').split('\n');
-const KW=/^(void|int|auto|for|while|if|continue|return|typedef|using|namespace|std)$/,TY=/^(vector|pair|priority_queue|intPair)$/;
+const KW=/^(void|const|int|auto|for|while|if|continue|return|typedef|using|namespace|std)$/,TY=/^(vector|pair|priority_queue|intPair)$/;
 const hl=t=>t.split(/(#\w+|<\w+>|'[^']*'|0x[0-9a-fA-F]+|\b\d+\b|\b\w+\b)/).map(x=>{
  if(!x)return'';const e=esc(x);
  if(/^#/.test(x)||/^<\w+>$/.test(x))return`<span class="p">${e}</span>`;
