@@ -64,8 +64,8 @@ h1 .acc{color:var(--acc)}
 .col{display:contents}
 .p-graph{order:1}.p-mx{order:2}.p-vars{order:3}.p-code{order:4}
 @media (min-width:900px){
-  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
-  .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"graph mx" "code mx" "vars mx";align-items:start}
+  .p-graph{grid-area:graph}.p-mx{grid-area:mx}.p-code{grid-area:code}.p-vars{grid-area:vars}
 }
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
 .card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
