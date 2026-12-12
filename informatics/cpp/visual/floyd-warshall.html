@@ -55,6 +55,9 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(21px,3.6vw,30px)
 h1 .acc{color:var(--acc)}
 .lede{margin:0;color:var(--muted);max-width:72ch}
 .lede b{color:var(--ink)}
+.cxv{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.cxv span{font:500 13.5px var(--f-body);color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.cxv b{font:600 14px var(--f-mono);color:var(--acc)}
 
 /* layout */
 .layout{display:flex;flex-direction:column;gap:14px}
@@ -136,22 +139,8 @@ p.hint{margin:8px 0 0}
 .sec{margin-top:14px}
 .two{display:grid;grid-template-columns:minmax(0,1fr);gap:18px 32px}
 @media (min-width:760px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.big{font-family:var(--f-display);font-weight:700;font-size:7vw;line-height:1;letter-spacing:-.02em;margin:4px 0 14px}
-.big sup{font-size:.5em;line-height:0;color:var(--acc)}
 .sec p{margin:0 0 10px;max-width:68ch}
 .sec h3{margin:0 0 10px;font:600 15px var(--f-body)}
-#layers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,1.5vw,14px);margin:0 0 10px}
-#layers button{all:unset;cursor:pointer;text-align:center;font:500 13px var(--f-mono);color:var(--muted);padding:4px;border-radius:6px}
-#layers button:hover{background:var(--surface-2)}
-#layers button:focus-visible{outline:2px solid var(--acc)}
-#layers span{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-bottom:6px}
-#layers i{aspect-ratio:1;background:var(--surface-2);border:1px solid var(--line);border-radius:2px}
-#layers i.s{background:var(--line-strong);border-color:var(--line-strong)}
-#layers i.n{background:var(--ik);border-color:var(--ik)}
-#layers i.u{background:var(--acc);border-color:var(--acc)}
-#layers i.cur{outline:2px solid var(--ink);outline-offset:1px}
-.key{font-size:13.5px;color:var(--muted)}
-.key b{font-weight:600}.key .s{color:var(--line-strong)}
 #out{margin:0;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:12px 16px;font:600 16px/1.7 var(--f-mono)}
 dl{margin:0;display:grid;gap:14px 32px}
 @media (min-width:760px){dl{grid-template-columns:1fr 1fr}}
@@ -198,6 +187,7 @@ dd{margin:2px 0 0;color:var(--muted);max-width:62ch}
   <div class="top">
     <h1>Алгоритм <span class="acc">Флойда — Воршелла</span></h1>
     <p class="lede">Найкоротші відстані між <b>усіма парами</b> вершин. Три вкладені цикли <code>k</code>, <code>i</code>, <code>j</code>: для кожної пари (i, j) перевіряємо, чи не коротше пройти через вершину k. Крокуйте програмою і стежте, як змінюється матриця <code>dist</code>.</p>
+    <p class="cxv"><span>Алгоритмічна складність: <b>O(V³)</b></span></p>
   </div>
 
   <div class="layout">
@@ -230,21 +220,6 @@ dd{margin:2px 0 0;color:var(--muted);max-width:62ch}
       </section>
     </div>
   </div>
-
-  <section class="card sec" aria-label="Алгоритмічна складність">
-    <div class="card-h"><h2>Алгоритмічна складність</h2><span class="hint">V — вершини</span></div>
-    <div class="two">
-      <div>
-        <p class="big" aria-label="O від V у кубі">O(V<sup>3</sup>)</p>
-        <p>Три вкладені цикли <code>k</code>, <code>i</code>, <code>j</code>, кожен рівно V разів. Тіло внутрішнього циклу — кілька операцій сталої вартості, O(1). Разом V · V · V. Кількість ребер на це не впливає.</p>
-      </div>
-      <div>
-        <h3>5 шарів × 25 клітинок = 125 ітерацій</h3>
-        <div id="layers"></div>
-        <p class="key"><b class="c">Оновлено</b>, <b class="a">без змін</b>, <b class="s">пропущено через INF</b>. Натисніть шар, щоб перейти до нього.</p>
-      </div>
-    </div>
-  </section>
 
   <section class="card sec">
     <div class="two">
@@ -431,15 +406,11 @@ function say(s){
       b=s.t==='u'?`Через вершину ${k} коротше: було ${f(s.old)}, стало ${s.d[i][j]}. Маршрут ${s.p[i][j].join(' → ')}.`:i===k||j===k?`Вершина k = ${k} збігається з ${i===k?'i':'j'}, тому нічого не змінюється.`:`Через вершину ${k} вийде ${s.a+s.b}, це не краще за ${s.old}.`}}
   $('now').innerHTML=a;$('why').textContent=b}
 
-/* шари */
-$('layers').innerHTML=R.map(k=>`<button type="button" data-k="${k}" aria-label="Перейти до шару k = ${k}"><span>${'<i></i>'.repeat(25)}</span>k=${k}</button>`).join('');
-const cells=[...$('layers').querySelectorAll('i')];
 
 function draw(){
   const s=S[pos];graph(s);matrix(s);vars(s);say(s);
   const on={start:[10],end:[21],s:[11,12,13,14],n:[11,12,13,14],u:[11,12,13,14]}[s.t],hit={s:15,n:17,u:17}[s.t];
   for(const n in rows)rows[n].className='ln'+(+n===hit?' hl':on.includes(+n)?' on':'');
-  cells.forEach((e,n)=>e.className=n<pos?S[n+1].t+(n===pos-1?' cur':''):'');
   $('seek').value=pos;$('stepno').textContent=s.k===undefined?(pos?'кінець':'старт'):`${pos}/125`;
   $('prev').disabled=$('reset').disabled=pos===0;$('next').disabled=pos===N;$('jump').disabled=!S.some((x,n)=>n>pos&&x.t==='u');
   $('play').classList.toggle('playing',!!timer);
@@ -455,7 +426,6 @@ $('play').onclick=toggle;$('reset').onclick=()=>{stop();go(0)};
 $('prev').onclick=()=>{stop();go(pos-1)};$('next').onclick=()=>{stop();go(pos+1)};
 $('jump').onclick=()=>{stop();go(S.findIndex((x,n)=>n>pos&&x.t==='u'))};
 $('mx').onclick=e=>{const c=e.target.closest('button')?.dataset.c;if(!c)return;stop();const q=[+c[0],+c[1]];pick=pick&&pick+''===q+''?null:q;draw()};
-$('layers').onclick=e=>{const b=e.target.closest('button');if(b){stop();go(+b.dataset.k*25+1)}};
 addEventListener('keydown',e=>{if(e.target.closest('input,select,.code')||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key==='ArrowRight'){stop();go(pos+1)}else if(e.key==='ArrowLeft'){stop();go(pos-1)}else if(e.key==='Home'){stop();go(0)}
   else if(e.key===' '&&!e.target.closest('button,a')){e.preventDefault();toggle()}});
