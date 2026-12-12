@@ -201,6 +201,7 @@ a{color:var(--acc)}
 .cmp-col .chip{background:var(--surface);color:var(--ink);border:1.5px solid var(--line-strong)}
 .cmp-dfs .chip{border-color:var(--dfs)}.cmp-bfs .chip{border-color:var(--bfs)}
 .cmp-note{margin:12px 0 0;color:var(--muted);font-size:13.5px;max-width:75ch}
+.cx{margin-top:14px}.cx ul{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14.5px;max-width:80ch}.cx code{font-family:var(--f-mono)}
 
 /* dock */
 .dock{position:sticky;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);box-shadow:var(--shadow);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -323,6 +324,14 @@ q.<mark>pop()</mark>;</pre>
       </div>
     </div>
     <p class="cmp-note">Обидві програми однаково додають сусідів у кінець контейнера. Стек віддає першою щойно додану вершину, тому обхід іде вглиб від неї. Черга віддає ту, що чекає найдовше, тому граф обходиться шарами: старт, потім усі його сусіди, потім їхні сусіди.</p>
+  </section>
+
+  <section class="card cx" aria-label="Складність">
+    <div class="card-h"><h2>Алгоритмічна складність</h2><span class="hint">V — вершини, E — ребра</span></div>
+    <ul>
+      <li><b>Час: O(V + E)</b> — однаковий для DFS і BFS. Кожна вершина потрапляє в стек чи чергу лише один раз, бо <code>visited</code> ставимо ще при додаванні. Список сусідів кожної вершини переглядаємо один раз, а разом це 2E кроків для неорієнтованого графа.</li>
+      <li><b>Пам'ять: O(V + E)</b> — список суміжності <code>adj</code> займає O(V + E), масив <code>visited</code> і стек чи черга — O(V).</li>
+    </ul>
   </section>
 </main>
 
