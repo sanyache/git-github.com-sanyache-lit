@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Алгоритм Флойда — Воршелла</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Unbounded:wght@600;700&display=swap">
+<style>
+:root{
+  --bg:#edf1f5; --surface:#ffffff; --surface-2:#f5f7fa; --ink:#16202b; --muted:#5a6878;
+  --line:#d3dbe3; --line-strong:#9aa7b4;
+  --acc:#c2410c; --acc-soft:#fde4d4; --on-acc:#ffffff;
+  --ik:#0b6bb8; --ik-soft:#d6e8f7; --kj:#1f7a45; --kj-soft:#dcf1e3;
+  --kw:#8b3fd1; --ty:#0b6bb8; --cm:#7a8794; --nu:#b4530a;
+  --done-fill:#16202b; --done-ink:#ffffff;
+  --shadow:0 -6px 24px rgba(22,32,43,.08);
+  --f-display:"Unbounded","IBM Plex Sans",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e131a; --surface:#161e28; --surface-2:#1c2632; --ink:#e4eaf1; --muted:#95a3b3;
+    --line:#2a3644; --line-strong:#4d5b6b;
+    --acc:#ff8f57; --acc-soft:#47220f; --on-acc:#0e131a;
+    --ik:#6cb6ff; --ik-soft:#12304d; --kj:#5fd08e; --kj-soft:#123622;
+    --kw:#c79bff; --ty:#6cb6ff; --cm:#7d8a98; --nu:#ffad6b;
+    --done-fill:#e4eaf1; --done-ink:#0e131a; --shadow:0 -6px 24px rgba(0,0,0,.4);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e131a; --surface:#161e28; --surface-2:#1c2632; --ink:#e4eaf1; --muted:#95a3b3;
+  --line:#2a3644; --line-strong:#4d5b6b;
+  --acc:#ff8f57; --acc-soft:#47220f; --on-acc:#0e131a;
+  --ik:#6cb6ff; --ik-soft:#12304d; --kj:#5fd08e; --kj-soft:#123622;
+  --kw:#c79bff; --ty:#6cb6ff; --cm:#7d8a98; --nu:#ffad6b;
+  --done-fill:#e4eaf1; --done-ink:#0e131a; --shadow:0 -6px 24px rgba(0,0,0,.4);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%;overflow-x:clip}
+code,.mono{font-family:var(--f-mono)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main.wrap{padding-block:20px 24px}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* header */
+.top{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(21px,3.6vw,30px);line-height:1.15;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1 .acc{color:var(--acc)}
+.lede{margin:0;color:var(--muted);max-width:72ch}
+.lede b{color:var(--ink)}
+.cxv{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.cxv span{font:500 13.5px var(--f-body);color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.cxv b{font:600 14px var(--f-mono);color:var(--acc)}
+
+/* layout */
+.layout{display:flex;flex-direction:column;gap:14px}
+.col{display:contents}
+.p-graph{order:1}.p-mx{order:2}.p-vars{order:3}.p-code{order:4}
+@media (min-width:900px){
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"graph mx" "code mx" "vars mx";align-items:start}
+  .p-graph{grid-area:graph}.p-mx{grid-area:mx}.p-code{grid-area:code}.p-vars{grid-area:vars}
+}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.card-h h2{margin:0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.hint{font-size:12.5px;color:var(--muted)}
+p.hint{margin:8px 0 0}
+.a{color:var(--ik)}.b{color:var(--kj)}.c{color:var(--acc)}
+
+/* graph */
+#graph{display:block;width:100%;height:auto;max-height:340px}
+#graph .edge{fill:none;stroke:var(--line-strong);stroke-width:2}
+#graph .edge.ik{stroke:var(--ik);stroke-width:4.5}
+#graph .edge.kj{stroke:var(--kj);stroke-width:4.5}
+#graph .edge.pk{stroke:var(--acc);stroke-width:4.5}
+#graph .m-no{fill:var(--line-strong)}#graph .m-ik{fill:var(--ik)}#graph .m-kj{fill:var(--kj)}#graph .m-pk{fill:var(--acc)}
+#graph .w circle{fill:var(--surface)}
+#graph text{font:600 15px var(--f-mono);text-anchor:middle;dominant-baseline:central;fill:var(--muted)}
+#graph .w.ik text{fill:var(--ik)}#graph .w.kj text{fill:var(--kj)}#graph .w.pk text{fill:var(--acc)}
+#graph .node .body{fill:var(--surface);stroke:var(--line-strong);stroke-width:2}
+#graph .node text{font-size:18px;fill:var(--ink)}
+#graph .node.ij .body{fill:var(--acc-soft);stroke:var(--acc);stroke-width:3.5}
+#graph .node.k .body{fill:var(--done-fill);stroke:var(--done-fill)}
+#graph .node.k text{fill:var(--done-ink)}
+#graph .tag{font-size:14px;fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:50%;border:2px solid var(--line-strong);background:var(--surface);flex:none}
+.sw.k{background:var(--done-fill);border-color:var(--done-fill)}
+.sw.ij{background:var(--acc-soft);border-color:var(--acc)}
+.sw.edg{border-radius:2px;height:4px;width:16px;border:0}
+.sw.edg.ik{background:var(--ik)}.sw.edg.kj{background:var(--kj)}
+
+/* matrix */
+#mx{border-collapse:separate;border-spacing:4px;width:100%;table-layout:fixed;font:600 15px var(--f-mono)}
+#mx th{color:var(--muted);font-size:12.5px;font-weight:500;height:24px;padding:0}
+#mx th.k{color:var(--ink);font-weight:600}
+#mx th.corner{font-size:11px}
+#mx td{padding:0;background:var(--surface-2);border:1.5px solid var(--line);border-radius:7px;transition:background .2s,border-color .2s}
+#mx td.x{background:var(--bg);border-color:var(--line-strong)}
+#mx td.inf button{color:var(--muted);font-weight:500}
+#mx td.ik{background:var(--ik-soft);border-color:var(--ik)}
+#mx td.kj{background:var(--kj-soft);border-color:var(--kj)}
+#mx td.ij{border-color:var(--acc);box-shadow:0 0 0 1.5px var(--acc)}
+#mx td.up{background:var(--acc);border-color:var(--acc)}
+#mx td.up button{color:var(--on-acc)}
+#mx td.pick{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+#mx button{all:unset;box-sizing:border-box;display:block;width:100%;height:42px;line-height:42px;text-align:center;cursor:pointer;border-radius:6px;color:var(--ink)}
+#mx button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* vars */
+.vars{display:flex;flex-wrap:wrap;gap:8px 22px}
+.var{font:500 14px var(--f-mono);display:flex;gap:8px;align-items:baseline}
+.var .k{color:var(--muted)}
+.var .v{font-weight:600;min-width:1.2em}
+.vars + .vars{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+
+/* code */
+.code{margin:0;overflow-x:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:8px 0;font:400 13px/1.62 var(--f-mono);-webkit-overflow-scrolling:touch}
+.code .ln{display:block;padding:0 14px 0 0;white-space:pre;min-width:max-content;transition:background .2s}
+.code .no{display:inline-block;width:3.2em;padding-right:1em;text-align:right;color:var(--cm);user-select:none}
+.code .ln.on{background:var(--bg);box-shadow:inset 3px 0 0 var(--line-strong)}
+.code .ln.hl{background:var(--acc-soft);box-shadow:inset 3px 0 0 var(--acc)}
+.code .ln.hl .no{color:var(--acc);font-weight:600}
+.code .kw{color:var(--kw)}.code .ty{color:var(--ty)}.code .cm{color:var(--cm);font-style:italic}.code .nu{color:var(--nu)}
+.vtog{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.vtog button{border:0;background:var(--surface);color:var(--muted);font:600 12px var(--f-mono);padding:6px 10px;cursor:pointer}
+.vtog button+button{border-left:1px solid var(--line)}
+.vtog button[aria-pressed="true"]{background:var(--acc);color:var(--on-acc)}
+
+/* complexity */
+.sec{margin-top:14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:18px 32px}
+@media (min-width:760px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.sec p{margin:0 0 10px;max-width:68ch}
+.sec h3{margin:0 0 10px;font:600 15px var(--f-body)}
+#out{margin:0;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:12px 16px;font:600 16px/1.7 var(--f-mono)}
+dl{margin:0;display:grid;gap:14px 32px}
+@media (min-width:760px){dl{grid-template-columns:1fr 1fr}}
+dt{font-weight:600}
+dd{margin:2px 0 0;color:var(--muted);max-width:62ch}
+
+/* dock */
+.dock{position:sticky;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);box-shadow:var(--shadow);padding-bottom:env(safe-area-inset-bottom,0px)}
+.dock .wrap{padding-block:10px 12px;display:flex;flex-direction:column;gap:8px}
+.msg{display:flex;gap:10px;align-items:flex-start;min-height:46px}
+.stepno{font:600 12px var(--f-mono);color:var(--acc);background:var(--acc-soft);border-radius:6px;padding:3px 7px;white-space:nowrap;flex:none;margin-top:1px}
+.msg p{margin:0;font-size:14.5px;line-height:1.45;min-width:0}
+#now{font:600 14px var(--f-mono);display:block}
+.ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.ib{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.ib:hover{border-color:var(--line-strong)}
+.ib:disabled{opacity:.4;cursor:default}
+.ib.step{width:auto;padding:0 12px;gap:6px;font:500 13px var(--f-body)}
+.ib.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);width:auto;min-width:104px;padding:0 16px;gap:7px;font:600 14px var(--f-body);border-radius:22px;margin-left:4px}
+.ib.primary.playing{background:var(--surface);color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.ib svg{width:20px;height:20px;fill:currentColor;flex:none}
+.ib.step svg{width:17px;height:17px}
+.scrub{flex:1 1 160px;display:flex;align-items:center;min-width:0}
+.scrub input{width:100%;accent-color:var(--acc);height:28px}
+.speed{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.speed select{font:inherit;font-size:13px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:40px}
+@media (max-width:520px){
+  .btns{flex:1 1 100%}
+  .ib.primary{flex:1;margin-left:2px}
+  .ib.step{padding:0 10px}
+  .msg p{font-size:14px}
+  #now{font-size:13px}
+  .code{font-size:12px}
+  #mx{border-spacing:3px;font-size:14px}
+  #mx button{height:38px;line-height:38px}
+  #graph text{font-size:18px}#graph .node text{font-size:22px}#graph .tag{font-size:19px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <h1>Алгоритм <span class="acc">Флойда — Воршелла</span></h1>
+    <p class="lede">Найкоротші відстані між <b>усіма парами</b> вершин. Три вкладені цикли <code>k</code>, <code>i</code>, <code>j</code>: для кожної пари (i, j) перевіряємо, чи не коротше пройти через вершину k. Крокуйте програмою і стежте, як змінюється матриця <code>dist</code>.</p>
+    <p class="cxv"><span>Алгоритмічна складність: <b>O(V³)</b></span></p>
+  </div>
+
+  <div class="layout">
+    <div class="col">
+      <section class="card p-graph" aria-label="Граф">
+        <div class="card-h"><h2>Граф · 5 вершин, 10 ребер</h2><span class="hint">орієнтований, зважений</span></div>
+        <svg id="graph" viewBox="0 0 400 372" role="img" aria-label="Орієнтований граф із п’яти вершин"></svg>
+        <div class="legend">
+          <span><i class="sw k"></i>вершина k</span>
+          <span><i class="sw ij"></i>вершини i та j</span>
+          <span><i class="sw edg ik"></i>шлях i → k</span>
+          <span><i class="sw edg kj"></i>шлях k → j</span>
+        </div>
+      </section>
+      <section class="card p-mx" aria-label="Матриця dist">
+        <div class="card-h"><h2>Матриця dist</h2><span class="hint">рядок i — звідки, стовпець j — куди</span></div>
+        <table id="mx" aria-label="Матриця dist"></table>
+        <p class="hint">Натисніть клітинку, щоб побачити маршрут на графі. <b class="a">dist[i][k]</b>, <b class="b">dist[k][j]</b>, <b class="c">dist[i][j]</b>.</p>
+      </section>
+    </div>
+    <div class="col">
+      <section class="card p-vars" aria-label="Змінні">
+        <div class="card-h"><h2>Змінні</h2><span class="hint" id="layer-hint"></span></div>
+        <div class="vars" id="vars-loop"></div>
+        <div class="vars" id="vars-cells"></div>
+      </section>
+      <section class="card p-code" aria-label="Код">
+        <div class="card-h"><h2>floyd_warshall.cpp</h2><div class="vtog" role="group" aria-label="Скільки коду показувати"><button type="button" id="v-fn" aria-pressed="true">Функція</button><button type="button" id="v-full" aria-pressed="false">Увесь файл</button></div></div>
+        <pre class="code" id="code"></pre>
+      </section>
+    </div>
+  </div>
+
+  <section class="card sec">
+    <div class="two">
+      <div>
+        <div class="card-h"><h2>Що надрукує програма</h2></div>
+        <pre id="out"></pre>
+      </div>
+      <div>
+        <div class="card-h"><h2>Чому це працює</h2></div>
+        <p>Після ітерації k клітинка <code>dist[i][j]</code> не більша за довжину найкоротшого шляху, проміжні вершини якого взято лише з 0…k. Тому <code>k</code> має бути зовнішнім циклом. Коли дозволено всі вершини, відстані остаточні.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card sec" aria-label="На що зважати">
+    <div class="card-h"><h2>На що зважати</h2></div>
+    <dl>
+      <div><dt>Пам’ять: O(V²)</dt><dd>Це сама матриця. Вона змінюється на місці, додатково потрібно лише O(1).</dd></div>
+      <div><dt>Навіщо перевірка на INF</dt><dd>Шляху через k немає, якщо бракує хоч однієї половини. Без перевірки INF + від’ємна вага дала б хибну «відстань», меншу за INF.</dd></div>
+      <div><dt>Від’ємні ваги</dt><dd>Допустимі, якщо немає циклу від’ємної довжини. Ознака такого циклу — <code>dist[i][i] &lt; 0</code> після завершення; цей код її не перевіряє.</dd></div>
+      <div><dt>Маршрути</dt><dd>Код зберігає лише відстані. Маршрути на цій сторінці відстежує сама візуалізація.</dd></div>
+    </dl>
+  </section>
+</main>
+
+<div class="dock">
+  <div class="wrap">
+    <div class="msg"><span class="stepno" id="stepno">старт</span><p aria-live="polite"><span id="now"></span><span id="why"></span></p></div>
+    <div class="ctrl">
+      <div class="btns">
+        <button class="ib" id="reset" type="button" aria-label="На початок" title="На початок (Home)"><svg viewBox="0 0 24 24"><path d="M12 4V1L7 5l5 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></button>
+        <button class="ib step" id="prev" type="button" aria-label="Крок назад" title="Крок назад (←)"><svg viewBox="0 0 24 24"><path d="M5 5h2.5v14H5zM19 5v14l-10-7z"/></svg><span>крок</span></button>
+        <button class="ib step" id="next" type="button" aria-label="Крок вперед" title="Крок вперед (→)"><span>крок</span><svg viewBox="0 0 24 24"><path d="M16.5 5H19v14h-2.5zM5 5v14l10-7z"/></svg></button>
+        <button class="ib step" id="jump" type="button" title="Наступне оновлення матриці">до оновлення</button>
+        <button class="ib primary" id="play" type="button" aria-label="Автоматичне відтворення" title="Автоматично (пробіл)"><svg viewBox="0 0 24 24" id="play-ico"><path d="M7 4v16l13-8z"/></svg><span id="play-txt">Авто</span></button>
+      </div>
+      <label class="scrub" for="seek"><input type="range" id="seek" min="0" value="0" aria-label="Перейти до кроку"></label>
+      <label class="speed" for="speed">Темп
+        <select id="speed"><option value="1400">повільно</option><option value="700" selected>звичайно</option><option value="250">швидко</option><option value="70">дуже швидко</option></select>
+      </label>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+const $=s=>document.getElementById(s),I=Infinity,R=[0,1,2,3,4];
+const W=[[0,4,I,5,I],[I,0,1,I,6],[2,I,0,3,I],[I,I,1,0,2],[1,I,I,4,0]];
+const f=x=>x===I?'INF':x;
+
+/* усі стани наперед */
+let d=W.map(r=>[...r]),p=W.map((r,i)=>r.map((x,j)=>x===I?null:i===j?[i]:[i,j]));
+const S=[{d,p,t:'start'}];
+for(const k of R)for(const i of R)for(const j of R){
+  const a=d[i][k],b=d[k][j],old=d[i][j],P=p,s={k,i,j,a,b,old,pa:P[i][k],pb:P[k][j]};
+  if(a===I||b===I)s.t='s';
+  else if(a+b<old){s.t='u';d=d.map(r=>[...r]);p=p.map(r=>[...r]);d[i][j]=a+b;p[i][j]=[...P[i][k],...P[k][j].slice(1)]}
+  else s.t='n';
+  s.d=d;s.p=p;S.push(s)}
+S.push({d,p,t:'end'});
+const N=S.length-1;let pos=12,timer=0,pick=null;
+
+/* код */
+const FULL=`#include<iostream>
+#include<vector>
+
+
+using namespace std;
+
+#define INF 0x3f3f3f3f
+
+void floyd_warshall(vector<vector <int>> &dist){
+    int V = dist.size();
+    for(int k=0; k<V; k++){
+        for(int i=0; i<V; i++){
+            for(int j=0; j<V; j++){
+                if(dist[i][k] == INF or dist[k][j] == INF){
+                    continue;
+                }
+                dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j]);
+            }
+        }
+    }
+}
+
+void print_matrix(const vector<vector <int>> &matrix){
+    for(int i=0; i<matrix.size(); i++){
+        for(int j=0; j<matrix.size(); j++){
+            cout<<matrix[i][j]<<' ';
+        }
+        cout<<'\\n';
+    }
+}
+
+int main(){
+    vector<vector <int>> dist = {
+        {0, 4, INF, 5, INF},
+        {INF, 0, 1, INF, 6},
+        {2, INF, 0, 3, INF},
+        {INF, INF, 1, 0, 2},
+        {1, INF, INF, 4, 0}
+    };
+    floyd_warshall(dist);
+    print_matrix(dist);
+
+}`.split('\n');
+const FN=[9,21];
+function highlight(line){
+  const frag=document.createDocumentFragment();
+  const re=/(^\s*#.*$)|('(?:[^'\\]|\\.)*')|\b(void|const|int|for|if|or|continue|using|namespace|return)\b|\b(vector)\b|\b(INF|\d+|0x[0-9a-f]+)\b/g;
+  let last=0,m;
+  while((m=re.exec(line))){
+    if(m.index>last)frag.append(line.slice(last,m.index));
+    const s=document.createElement('span');
+    s.className=m[1]?'cm':m[2]?'nu':m[3]?'kw':m[4]?'ty':'nu';
+    s.textContent=m[0];frag.append(s);last=re.lastIndex;
+  }
+  if(last<line.length)frag.append(line.slice(last));
+  return frag;
+}
+let codeView='fn',rows={};
+function buildCode(){
+  const pre=$('code');pre.textContent='';rows={};
+  const from=codeView==='full'?1:FN[0],to=codeView==='full'?FULL.length:FN[1];
+  for(let n=from;n<=to;n++){
+    const row=document.createElement('span');row.className='ln';
+    const no=document.createElement('span');no.className='no';no.textContent=n;
+    row.append(no,highlight(FULL[n-1]));pre.append(row);rows[n]=row;
+  }
+}
+function setView(v){
+  codeView=v;$('v-fn').setAttribute('aria-pressed',v==='fn');$('v-full').setAttribute('aria-pressed',v==='full');
+  buildCode();draw();
+}
+$('v-fn').onclick=()=>setView('fn');$('v-full').onclick=()=>setView('full');
+
+/* граф */
+const XY=R.map(n=>{const a=(n*72-90)*Math.PI/180;return[200+150*Math.cos(a),190+150*Math.sin(a)]});
+const E=[];W.forEach((r,i)=>r.forEach((w,j)=>{if(i!==j&&w!==I)E.push([i,j,w])}));
+const G=(u,v)=>{const[a,b]=XY[u],[c,e]=XY[v],l=Math.hypot(c-a,e-b),x=(c-a)/l,y=(e-b)/l,q=W[v][u]!==I?30:0,
+  mx=(a+c)/2+y*q,my=(b+e)/2-x*q,A=Math.hypot(mx-a,my-b),B=Math.hypot(c-mx,e-my);
+  const sx=a+(mx-a)/A*24,sy=b+(my-b)/A*24,ex=c-(c-mx)/B*30,ey=e-(e-my)/B*30,h=q?.5:.36,g=1-h;
+  return{path:`M${sx} ${sy}Q${mx} ${my} ${ex} ${ey}`,x:g*g*sx+2*g*h*mx+h*h*ex,y:g*g*sy+2*g*h*my+h*h*ey}};
+const has=(P,u,v)=>P&&P.some((x,n)=>x===u&&P[n+1]===v);
+const MK=['no','ik','kj','pk'];
+function graph(s){
+  const run=s.k!==undefined&&!pick,P=pick&&s.p[pick[0]][pick[1]];
+  let o='<defs>'+MK.map(n=>`<marker id="m${n}" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path class="m-${n}" d="M0 0 10 5 0 10z"/></marker>`).join('')+'</defs>';
+  const es=E.map(([u,v,w])=>[u,v,w,pick?(has(P,u,v)?'pk':'no'):run&&has(s.pa,u,v)?'ik':run&&has(s.pb,u,v)?'kj':'no']).sort((a,b)=>(a[3]!=='no')-(b[3]!=='no'));
+  for(const[u,v,w,c]of es)o+=`<path class="edge ${c}" d="${G(u,v).path}" marker-end="url(#m${c})"/>`;
+  for(const[u,v,w,c]of es){const g=G(u,v);o+=`<g class="w ${c}"><circle cx="${g.x}" cy="${g.y}" r="12"/><text x="${g.x}" y="${g.y}">${w}</text></g>`}
+  for(const n of R){const[x,y]=XY[n],t=run?['k','i','j'].filter(q=>s[q]===n):[],isK=t.includes('k');
+    o+=`<g class="node${isK?' k':t.length?' ij':''}"><circle class="body" cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y}">${n}</text></g>`;
+    if(t.length){const r=n===0?[x+46,y]:n===1||n===4?[x,y-35]:[x,y+35];o+=`<text class="tag" x="${r[0]}" y="${r[1]}">${t.join(' = ')}</text>`}}
+  $('graph').innerHTML=o}
+
+/* матриця */
+function matrix(s){
+  const run=s.k!==undefined&&!pick,foc=document.activeElement?.dataset?.c;
+  $('mx').innerHTML='<tr><th class="corner">i \\ j</th>'+R.map(j=>`<th class="${run&&j===s.k?'k':''}" scope="col">${j}</th>`).join('')+'</tr>'+R.map(i=>`<tr><th class="${run&&i===s.k?'k':''}" scope="row">${i}</th>`+R.map(j=>{
+    const c=[];if(s.d[i][j]===I)c.push('inf');
+    if(run){if(i===s.k||j===s.k)c.push('x');if(i===s.i&&j===s.k)c.push('ik');if(i===s.k&&j===s.j)c.push('kj');if(i===s.i&&j===s.j)c.push('ij',s.t==='u'?'up':'')}
+    if(pick&&pick[0]===i&&pick[1]===j)c.push('pick');
+    return`<td class="${c.join(' ')}"><button data-c="${i}${j}" aria-label="З ${i} до ${j}: ${f(s.d[i][j])}">${f(s.d[i][j])}</button></td>`}).join('')+'</tr>').join('');
+  if(foc)$('mx').querySelector(`[data-c="${foc}"]`)?.focus({preventScroll:true})}
+
+/* змінні */
+function vars(s){
+  const run=s.k!==undefined,v=(k,x,cl='')=>`<span class="var"><span class="k ${cl}">${k}</span><span>=</span><span class="v ${cl}">${x}</span></span>`;
+  $('vars-loop').innerHTML=v('V',5)+v('k',run?s.k:'—')+v('i',run?s.i:'—')+v('j',run?s.j:'—');
+  $('vars-cells').innerHTML=run?v(`dist[${s.i}][${s.k}]`,f(s.a),'a')+v(`dist[${s.k}][${s.j}]`,f(s.b),'b')+v(`dist[${s.i}][${s.j}]`,s.t==='u'?`${f(s.old)} → ${f(s.d[s.i][s.j])}`:f(s.old),'c'):'<span class="hint">Комірки dist[i][k], dist[k][j] і dist[i][j] з’являться під час циклу.</span>';
+  $('layer-hint').textContent=run?`шар k = ${s.k}`:'';
+}
+
+/* пояснення */
+function say(s){
+  let a,b;
+  if(pick){const[i,j]=pick,P=s.p[i][j];a=`dist[${i}][${j}] = ${f(s.d[i][j])}`;b=P?(i===j?'Відстань від вершини до самої себе.':`Маршрут на цьому кроці: ${P.join(' → ')}.`):'На цьому кроці шлях ще не знайдено.'}
+  else if(s.t==='start'){a='Початкова матриця';b='У dist лише ваги ребер. INF означає, що прямого ребра немає.'}
+  else if(s.t==='end'){a='Готово: 125 ітерацій';b=`Найкоротші відстані знайдено для всіх пар. Оновлень було ${S.filter(x=>x.t==='u').length}.`}
+  else{const{i,j,k}=s,A=`<span class="a">${f(s.a)}</span>`,B=`<span class="b">${f(s.b)}</span>`;
+    if(s.t==='s'){a=`<span class="a">dist[${i}][${k}]</span> = ${A}, <span class="b">dist[${k}][${j}]</span> = ${B}`;b=`Шляху ${i} → ${j} через вершину ${k} поки немає: continue.`}
+    else{a=`<span class="c">dist[${i}][${j}]</span> = min(${f(s.old)}, ${A} + ${B}) = ${f(s.d[i][j])}`;
+      b=s.t==='u'?`Через вершину ${k} коротше: було ${f(s.old)}, стало ${s.d[i][j]}. Маршрут ${s.p[i][j].join(' → ')}.`:i===k||j===k?`Вершина k = ${k} збігається з ${i===k?'i':'j'}, тому нічого не змінюється.`:`Через вершину ${k} вийде ${s.a+s.b}, це не краще за ${s.old}.`}}
+  $('now').innerHTML=a;$('why').textContent=b}
+
+
+function draw(){
+  const s=S[pos];graph(s);matrix(s);vars(s);say(s);
+  const on={start:[10],end:[21],s:[11,12,13,14],n:[11,12,13,14],u:[11,12,13,14]}[s.t],hit={s:15,n:17,u:17}[s.t];
+  for(const n in rows)rows[n].className='ln'+(+n===hit?' hl':on.includes(+n)?' on':'');
+  $('seek').value=pos;$('stepno').textContent=s.k===undefined?(pos?'кінець':'старт'):`${pos}/125`;
+  $('prev').disabled=$('reset').disabled=pos===0;$('next').disabled=pos===N;$('jump').disabled=!S.some((x,n)=>n>pos&&x.t==='u');
+  $('play').classList.toggle('playing',!!timer);
+  $('play-txt').textContent=timer?'Пауза':pos===N?'Спочатку':'Авто';
+  $('play-ico').innerHTML=timer?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>';
+}
+const stop=()=>{clearTimeout(timer);timer=0};
+const go=n=>{pick=null;pos=Math.max(0,Math.min(N,n));draw()};
+const tick=()=>{timer=setTimeout(()=>{if(pos+1>=N)timer=0;else tick();go(pos+1)},+$('speed').value)};
+const toggle=()=>{if(timer){stop();draw()}else{if(pos===N)pos=0;tick();go(pos)}};
+$('seek').max=N;$('seek').oninput=e=>{stop();go(+e.target.value)};
+$('play').onclick=toggle;$('reset').onclick=()=>{stop();go(0)};
+$('prev').onclick=()=>{stop();go(pos-1)};$('next').onclick=()=>{stop();go(pos+1)};
+$('jump').onclick=()=>{stop();go(S.findIndex((x,n)=>n>pos&&x.t==='u'))};
+$('mx').onclick=e=>{const c=e.target.closest('button')?.dataset.c;if(!c)return;stop();const q=[+c[0],+c[1]];pick=pick&&pick+''===q+''?null:q;draw()};
+addEventListener('keydown',e=>{if(e.target.closest('input,select,.code')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='ArrowRight'){stop();go(pos+1)}else if(e.key==='ArrowLeft'){stop();go(pos-1)}else if(e.key==='Home'){stop();go(0)}
+  else if(e.key===' '&&!e.target.closest('button,a')){e.preventDefault();toggle()}});
+$('out').textContent=d.map(r=>r.map(f).join(' ')).join('\n');
+buildCode();draw();
+})();
+</script>
+</body>
+</html>
