@@ -131,6 +131,13 @@ window.LESSONS = {
       file: "cpp/visual/dijkstra-pq.html"
     },
     {
+      id: "cpp-floyd-warshall",
+      type: "visual",
+      title: "Алгоритм Флойда — Воршелла",
+      desc: "Найкоротші відстані між усіма парами вершин: граф, матриця dist, три цикли k, i, j покроково, маршрути і складність O(V³).",
+      file: "cpp/visual/floyd-warshall.html"
+    },
+    {
       id: "cpp-dp-test",
       type: "game",
       title: "Тест з динамічного програмування",
