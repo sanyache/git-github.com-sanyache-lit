@@ -368,7 +368,7 @@ const CODE = {
 
 using namespace std;
 
-void dfs(vector<vector <int>> adj, int start){
+void dfs(const vector<vector<int>>& adj, int start){
     vector<bool> visited (adj.size(), false);
     vector<int> vertex_stack;
     vertex_stack.push_back(start);
@@ -412,7 +412,7 @@ int main(){
     dfs(adj, 0);
     return 0;
 }`, src:
-`void dfs(vector<vector <int>> adj, int start){
+`void dfs(const vector<vector<int>>& adj, int start){
     vector<bool> visited (adj.size(), false);
     vector<int> vertex_stack;
     vertex_stack.push_back(start);
@@ -436,7 +436,7 @@ int main(){
 
 using namespace std;
 
-void bfs(vector<vector <int>> &adj, int start){
+void bfs(const vector<vector<int>>& adj, int start){
     queue <int> q;
     vector <bool> visited (adj.size(), false);
     q.push(start);
@@ -482,7 +482,7 @@ int main(){
     bfs(adj, 0);
     return 0;
 }`, src:
-`void bfs(vector<vector <int>> &adj, int start){
+`void bfs(const vector<vector<int>>& adj, int start){
     queue <int> q;
     vector <bool> visited (adj.size(), false);
     q.push(start);
@@ -611,7 +611,7 @@ for (let v = 0; v < V; v++){
 
 function highlight(line){
   const frag = document.createDocumentFragment();
-  const re = /(\/\/.*$)|('(?:[^'\\]|\\.)*')|\b(void|int|auto|while|for|if|bool|true|false)\b|\b(vector|queue)\b|\b(\d+)\b/g;
+  const re = /(\/\/.*$)|('(?:[^'\\]|\\.)*')|\b(void|const|int|auto|while|for|if|bool|true|false)\b|\b(vector|queue)\b|\b(\d+)\b/g;
   let last = 0, m;
   while ((m = re.exec(line))){
     if (m.index > last) frag.append(line.slice(last, m.index));
