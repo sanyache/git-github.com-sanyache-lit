@@ -1,0 +1,916 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Тест з теорії графів</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Unbounded:wght@500;700&display=swap">
+<style>
+/* Layout: one centred column, one task per screen; graphs drawn as SVG lines with HTML vertices (≥ 44 px), tables as cell grids. */
+:root{
+  --bg:#F3F5FA; --surface:#FFFFFF; --sunk:#E9EDF5; --ink:#162036; --muted:#5B6579; --line:#D5DCE8;
+  --accent:#2D56C8; --accent-ink:#FFFFFF; --accent-soft:#DFE7FB;
+  --cell:#FFF3D6; --cell-line:#E9B949; --good:#1C8655; --good-soft:#DDF2E7; --bad:#C2413A; --bad-soft:#F9E1DF;
+  --f-display:"Unbounded","Golos Text",system-ui,sans-serif;
+  --f-body:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1420; --surface:#161F31; --sunk:#1D2840; --ink:#E5EAF4; --muted:#9AA5BB; --line:#2B3754;
+  --accent:#86A3FF; --accent-ink:#0E1420; --accent-soft:#24335A;
+  --cell:#3A3020; --cell-line:#C99A35; --good:#4CC28A; --good-soft:#173A2C; --bad:#F07C72; --bad-soft:#41211F; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1420; --surface:#161F31; --sunk:#1D2840; --ink:#E5EAF4; --muted:#9AA5BB; --line:#2B3754;
+  --accent:#86A3FF; --accent-ink:#0E1420; --accent-soft:#24335A;
+  --cell:#3A3020; --cell-line:#C99A35; --good:#4CC28A; --good-soft:#173A2C; --bad:#F07C72; --bad-soft:#41211F; color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:720px;margin:0 auto}
+h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.2}
+h2{font-size:1.2rem;line-height:1.3}
+h3{font-size:1rem}
+p{margin:0}
+code,.mono{font-family:var(--f-mono);font-size:.92em}
+.muted{color:var(--muted)}
+.eyebrow{font-size:.75rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+
+/* top bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;margin-bottom:8px}
+.bar-in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.bar-title{font-family:var(--f-display);font-size:.85rem;font-weight:500;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.progress{max-width:720px;margin:8px auto 0;display:flex;gap:3px}
+.progress span{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.progress span.done{background:var(--accent)}
+.progress span.now{background:var(--cell-line)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+@media (max-width:480px){.panel{padding:16px}}
+
+/* buttons & inputs */
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:10px;padding:12px 20px;font-weight:600;background:var(--accent);color:var(--accent-ink);min-height:46px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+.btn.small{padding:8px 14px;min-height:38px;font-size:.92rem}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center}
+.actions .spacer{flex:1}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label.field{display:flex;flex-direction:column;gap:6px;font-weight:500}
+input.text,select{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:46px;width:100%}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:480px){.modes{grid-template-columns:1fr}}
+.mode{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.mode:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.mode input{margin-top:4px;accent-color:var(--accent)}
+.mode b{display:block}
+.mode small{color:var(--muted);font-size:.85rem;line-height:1.35}
+
+/* question */
+.qhead{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.pts{font-variant-numeric:tabular-nums;font-weight:600;color:var(--muted);font-size:.9rem;white-space:nowrap}
+.qtext{font-size:1.05rem}
+.qtext b{font-weight:600}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--surface)}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.opt input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.opt.ok{border-color:var(--good);background:var(--good-soft)}
+.opt.no{border-color:var(--bad);background:var(--bad-soft)}
+
+.match{display:flex;flex-direction:column;gap:10px}
+.match-row{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:10px;align-items:center}
+@media (max-width:520px){.match-row{grid-template-columns:1fr;gap:4px}}
+.match-row .lbl{font-weight:600}
+select{font-family:var(--f-mono);font-size:15px}
+
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+table.dp{border-collapse:separate;border-spacing:3px;font-variant-numeric:tabular-nums;margin:0 auto}
+table.dp th{font-family:var(--f-mono);font-size:.75rem;font-weight:600;color:var(--muted);padding:2px 4px;white-space:nowrap;text-align:center}
+table.dp th.rowh{text-align:right}
+table.dp td{width:2.75rem;height:2.6rem;text-align:center;border-radius:7px;background:var(--sunk);font-family:var(--f-mono);font-weight:600;padding:0}
+table.dp td.ask{background:var(--cell);box-shadow:inset 0 0 0 1.5px var(--cell-line)}
+table.dp td.src{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+table.dp td input{width:100%;height:100%;border:0;background:transparent;text-align:center;font:inherit;font-size:16px;color:var(--ink);padding:0;border-radius:7px}
+table.dp td.ok{background:var(--good-soft);box-shadow:inset 0 0 0 1.5px var(--good)}
+table.dp td.no{background:var(--bad-soft);box-shadow:inset 0 0 0 1.5px var(--bad);line-height:1.05}
+table.dp td s.wrong{display:block;font-size:.68rem;font-weight:400;color:var(--bad)}
+.review-note{font-size:.85rem;color:var(--muted)}
+.tables{display:flex;flex-wrap:wrap;gap:20px;justify-content:center}
+.tables figure{margin:0;display:flex;flex-direction:column;gap:6px;align-items:center;min-width:0}
+.tables figcaption{font-family:var(--f-mono);font-size:.82rem;color:var(--muted)}
+
+.marks{display:grid;grid-template-columns:repeat(8,minmax(0,4rem));gap:6px;justify-content:center}
+@media (max-width:560px){.marks{grid-template-columns:repeat(4,minmax(0,4rem))}}
+.mark{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 8px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}
+.mark .i{font-family:var(--f-mono);font-size:.72rem;color:var(--muted)}
+.mark .v{font-family:var(--f-mono);font-weight:700;font-size:1.15rem}
+.mark .t{font-family:var(--f-mono);font-size:.75rem;color:var(--accent)}
+.mark[aria-pressed="true"]{border-color:var(--cell-line);background:var(--cell)}
+.mark.ok{border-color:var(--good);background:var(--good-soft)}
+.mark.no{border-color:var(--bad);background:var(--bad-soft)}
+
+.code{font-family:var(--f-mono);font-size:.88rem;background:var(--sunk);border-radius:12px;padding:8px 0;overflow-x:auto}
+.code .ln{display:flex;width:100%;min-width:max-content;border:0;background:transparent;color:var(--ink);text-align:left;padding:3px 14px 3px 0;font:inherit;white-space:pre;line-height:1.55}
+.code .ln .no{display:inline-block;width:2.4rem;text-align:right;padding-right:12px;color:var(--muted);user-select:none;flex:none}
+.code button.ln:hover{background:var(--accent-soft)}
+.code .ln[aria-pressed="true"]{background:var(--cell);box-shadow:inset 3px 0 0 var(--cell-line)}
+.code .ln.ok{background:var(--good-soft)}
+.code .ln.no{background:var(--bad-soft)}
+
+input.num{font-family:var(--f-mono);font-size:1.3rem;font-weight:600;width:8rem;text-align:center;padding:10px;border-radius:10px;border:1.5px solid var(--cell-line);background:var(--cell);color:var(--ink)}
+
+.hint{border:1px dashed var(--cell-line);border-radius:12px;padding:12px 14px;background:var(--surface)}
+.hint code{background:var(--sunk);padding:1px 5px;border-radius:5px}
+.feedback{border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.feedback.ok{background:var(--good-soft)}
+.feedback.no{background:var(--bad-soft)}
+.feedback.part{background:var(--cell)}
+.feedback b{font-weight:700}
+.note{font-size:.9rem;color:var(--muted)}
+.warn{color:var(--bad);font-size:.92rem}
+
+/* results */
+.score{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end}
+.score .big{font-family:var(--f-display);font-size:3rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.score .grade{font-family:var(--f-display);font-size:1.4rem}
+.bars{display:flex;flex-direction:column;gap:10px}
+.barrow{display:grid;grid-template-columns:minmax(0,1fr) 5.5rem;gap:4px 12px;align-items:center}
+.barrow .name{font-weight:500;font-size:.95rem}
+.barrow .val{text-align:right;font-variant-numeric:tabular-nums;font-size:.9rem;color:var(--muted)}
+.barrow .track{grid-column:1/-1;height:10px;border-radius:5px;background:var(--sunk);overflow:hidden}
+.barrow .fill{height:100%;background:var(--accent);border-radius:5px}
+.barrow .fill.weak{background:var(--bad)}
+.barrow a{font-size:.85rem;color:var(--accent)}
+.review{display:flex;flex-direction:column;gap:12px}
+.ritem{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.ritem .top{display:flex;gap:10px;justify-content:space-between;align-items:baseline}
+.chip{font-size:.78rem;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.chip.ok{background:var(--good-soft);color:var(--good)}
+.chip.no{background:var(--bad-soft);color:var(--bad)}
+.chip.part{background:var(--cell);color:var(--ink)}
+.codebox{font-family:var(--f-mono);font-size:.82rem;background:var(--sunk);border-radius:10px;padding:10px 12px;word-break:break-all;user-select:all}
+ul.plain{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:4px}
+@media (prefers-reduced-motion:no-preference){.screen{animation:in .25s ease-out}}
+@keyframes in{from{opacity:.6;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* graph widgets */
+.gwrap{background:var(--sunk);border-radius:12px;padding:30px 30px 34px}
+@media (max-width:480px){.gwrap{padding:28px 26px 32px}}
+.gin{position:relative;aspect-ratio:var(--ar);max-width:540px;margin:0 auto}
+@media (max-width:560px){.gin{aspect-ratio:var(--ars)}}
+.gin svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.gin line{stroke:var(--muted);stroke-width:1.6}
+.gin line.hl{stroke:var(--cell-line);stroke-width:5}
+.gin line.ok{stroke:var(--good);stroke-width:5}
+.gin line.no{stroke:var(--bad);stroke-width:3;stroke-dasharray:6 5}
+.gv{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-family:var(--f-mono);font-weight:700;font-size:1.05rem;display:grid;place-items:center;padding:0;line-height:1}
+.gv.start{border:2px solid var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+button.gv:not(:disabled):hover{border-color:var(--accent)}
+.gv.on{background:var(--cell);border-color:var(--cell-line)}
+.gv.dim{opacity:.4}
+.gv.ok{background:var(--good-soft);border-color:var(--good)}
+.gv.no{background:var(--bad-soft);border-color:var(--bad)}
+.gv .bd{position:absolute;top:-9px;right:-9px;min-width:20px;height:20px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:.7rem;display:grid;place-items:center;padding:0 5px}
+.gw{position:absolute;transform:translate(-50%,-50%);font-family:var(--f-mono);font-size:.85rem;font-weight:600;background:var(--sunk);padding:0 4px;border-radius:5px;line-height:1.35;pointer-events:none}
+.gst{position:absolute;transform:translate(-50%,0);font-size:.72rem;color:var(--muted);margin-top:25px;pointer-events:none}
+.outrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.outrow .seq{font-family:var(--f-mono);font-weight:600;font-size:1.05rem;letter-spacing:.04em}
+.outrow .seq .bad{color:var(--bad);text-decoration:underline}
+pre.src{font-family:var(--f-mono);font-size:.86rem;background:var(--sunk);border-radius:12px;padding:12px 14px;margin:0;overflow-x:auto;line-height:1.55}
+table.dp td button.mt{width:100%;height:100%;border:0;background:transparent;font:inherit;font-size:1rem;color:var(--ink);border-radius:7px;padding:0}
+table.dp td.on{background:var(--cell);box-shadow:inset 0 0 0 1.5px var(--cell-line)}
+.mistake{font-weight:600}
+</style>
+
+<header class="bar" id="bar" hidden>
+  <div class="bar-in">
+    <div class="bar-title" id="barTitle">Теорія графів</div>
+  </div>
+  <div class="progress" id="progress"></div>
+</header>
+<main class="wrap" id="app"></main>
+
+<script src="../../results-config.js"></script>
+<script>
+(() => {
+"use strict";
+const LESSON_BASE = "https://lit-olexandriya.kr.ua/informatics/view.html?id=";
+const STORE_KEY = "graph-test-state-v1";
+const TEST_NAME = "Тест з основ теорії графів (C++)";
+const GRADES = [[96,12],[90,11],[84,10],[76,9],[68,8],[60,7],[52,6],[44,5],[36,4],[26,3],[16,2],[0,1]];
+const BLOCKS = [
+  {id:"A", title:"Основи теорії графів", lesson:"cpp-graph-intro"},
+  {id:"B", title:"Обхід графа DFS і BFS", lesson:"cpp-graph-dfs-bfs"},
+  {id:"C", title:"Алгоритм Дейкстри", lesson:"cpp-dijkstra-pq"},
+  {id:"D", title:"Алгоритм Флойда — Воршелла", lesson:"cpp-floyd-warshall"},
+  {id:"E", title:"Підсумок", lesson:null},
+];
+const INF = 1e9;
+
+/* ---------- helpers ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function rngFrom(seed){ let a = seed>>>0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a>>>15, 1 | a); t = t + Math.imul(t ^ t>>>7, 61 | t) ^ t; return ((t ^ t>>>14)>>>0) / 4294967296; }; }
+const ri = (r, lo, hi) => lo + Math.floor(r()*(hi-lo+1));
+function shuffle(arr, r){ const a = arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const sameSeq = (a, b) => a.length===b.length && a.every((x,i)=>x===b[i]);
+const store = {
+  get(){ try{ const s = localStorage.getItem(STORE_KEY); return s ? JSON.parse(s) : null; }catch(e){ return null; } },
+  set(v){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(v)); }catch(e){} },
+  clear(){ try{ localStorage.removeItem(STORE_KEY); }catch(e){} }
+};
+
+/* ---------- graph algorithms (same as in the lessons) ---------- */
+function adjOf(n, edges){ const a=[...Array(n)].map(()=>[]); for(const [u,v] of edges){ a[u].push(v); a[v].push(u); } a.forEach(l=>l.sort((x,y)=>x-y)); return a; }
+function bfs(adj, s){ const vis=adj.map(()=>false), q=[s], out=[], lvl=adj.map(()=>-1); vis[s]=true; lvl[s]=0;
+  while(q.length){ const c=q.shift(); out.push(c); for(const v of adj[c]) if(!vis[v]){ vis[v]=true; lvl[v]=lvl[c]+1; q.push(v); } } return {out, lvl}; }
+function dfsStack(adj, s){ const vis=adj.map(()=>false), st=[s], out=[], trace=[]; vis[s]=true;
+  while(st.length){ const c=st.pop(); out.push(c); const added=[]; for(const v of adj[c]) if(!vis[v]){ vis[v]=true; st.push(v); added.push(v); } trace.push({c, added}); } return {out, trace}; }
+function dfsRec(adj, s){ const vis=adj.map(()=>false), out=[]; (function go(c){ vis[c]=true; out.push(c); for(const v of adj[c]) if(!vis[v]) go(v); })(s); return out; }
+function bfsBug(adj, s){ return [s, ...adj[s]]; } // for(auto vertex: adj[start]) — далі за стартову вершину не йде
+function dijkstra(n, edges, s){
+  const adj=[...Array(n)].map(()=>[]); for(const [u,v,w] of edges){ adj[u].push([v,w]); adj[v].push([u,w]); }
+  const dist=Array(n).fill(INF), by=Array(n).fill(-1), hist=[], order=[], pq=[[0,s]]; let stale=0, pushes=1;
+  dist[s]=0;
+  while(pq.length){
+    let bi=0; for(let i=1;i<pq.length;i++){ const a=pq[i], b=pq[bi]; if(a[0]>b[0] || (a[0]===b[0] && a[1]>b[1])) bi=i; }
+    const [nd, v] = pq.splice(bi,1)[0];
+    if(-nd > dist[v]){ stale++; continue; }
+    order.push(v);
+    for(const [u,w] of adj[v]) if(dist[v]+w < dist[u]){
+      if(dist[u]<INF) hist.push({v:u, old:dist[u], neu:dist[v]+w, via:v});
+      dist[u]=dist[v]+w; by[u]=v; pq.push([-dist[u],u]); pushes++;
+    }
+  }
+  return {dist, by, hist, order, stale, adj};
+}
+function fwStep(M, k){ return M.map((row,i)=>row.map((x,j)=> (M[i][k]<INF && M[k][j]<INF && M[i][k]+M[k][j]<x) ? M[i][k]+M[k][j] : x)); }
+const fmtInf = x => x>=INF ? "INF" : x;
+
+/* ---------- pictures (coordinates from the scenario) ---------- */
+const PIC_A1 = { pos:[[120,80],[120,180],[240,130],[360,130],[480,80],[480,180],[620,130]], edges:[[0,1],[0,2],[1,2],[2,3],[4,5]] };
+// B: base labels 0..6 at these positions; a variant renames 1..6
+const PIC_B = { pos:[[380,76],[580,150],[280,240],[280,320],[380,160],[480,240],[180,150]], edges:[[0,1],[0,4],[0,6],[1,5],[2,3],[2,4],[2,6],[4,5]], start:0 };
+// C: edges with label positions; weights change per variant
+const PIC_C = { pos:[[90,180],[260,80],[260,280],[500,80],[500,280],[670,180]],
+  edges:[[0,1],[0,2],[1,2],[1,3],[1,4],[2,4],[3,4],[3,5],[4,5]],
+  wpos:[[162,122],[162,250],[244,180],[380,64],[398,170],[380,300],[514,180],[598,122],[598,250]], start:0 };
+
+/* ---------- variant generators ---------- */
+function genA2(r){
+  for(let k=0;k<5000;k++){
+    const pairs=[]; for(let i=0;i<5;i++) for(let j=0;j<5;j++) if(i!==j) pairs.push([i,j]);
+    const pick=[];
+    for(const [i,j] of shuffle(pairs,r)){ if(pick.length===7) break; if(pick.some(([a,b])=>a===j&&b===i)) continue; pick.push([i,j]); }
+    if(pick.length<7) continue;
+    const out=[0,1,2,3,4].map(i=>pick.filter(p=>p[0]===i).map(p=>p[1]).sort((x,y)=>x-y));
+    if(out.some(l=>l.length===0)) continue;
+    return out;
+  }
+  return [[1,3],[2],[0,4],[1],[3]];
+}
+function genA3(r){
+  for(let k=0;k<5000;k++){
+    const n=ri(r,6,7), m=ri(r,7,10), all=[];
+    for(let i=0;i<n;i++) for(let j=i+1;j<n;j++) all.push([i,j]);
+    const e=shuffle(all,r).slice(0,m), deg=Array(n).fill(0);
+    e.forEach(([a,b])=>{ deg[a]++; deg[b]++; });
+    if(deg.some(d=>d===0)) continue;
+    return {deg:deg.sort((x,y)=>y-x), m};
+  }
+  return {deg:[4,3,3,2,2,2], m:8};
+}
+function firstDiff(a, b){ for(let i=1;i<Math.min(a.length,b.length);i++) if(a[i]!==b[i]) return i; return 99; }
+function buildB(p){ // p[base label] = new label
+  const edges=PIC_B.edges.map(([u,v])=>[p[u],p[v]]);
+  const pos=[]; PIC_B.pos.forEach((xy,b)=>{ pos[p[b]]=xy; });
+  const adj=adjOf(7, edges);
+  return {pos, edges, adj, start:0, bfs:bfs(adj,0), st:dfsStack(adj,0), rec:dfsRec(adj,0)};
+}
+function okB(G){
+  const asc=[0,1,2,3,4,5,6], S=G.st.out;
+  return firstDiff(S,G.bfs.out)<=2 && firstDiff(S,G.rec)<=2 && firstDiff(S,asc)<=2 && firstDiff(G.bfs.out,asc)<=3;
+}
+function genB(r){
+  for(let k=0;k<5000;k++){ const p=[0, ...shuffle([1,2,3,4,5,6], r)]; const G=buildB(p); if(okB(G)) return G; }
+  return buildB([0,1,2,3,4,5,6]);
+}
+function okC(w){
+  const edges=PIC_C.edges.map(([u,v],i)=>[u,v,w[i]]), D=dijkstra(6, edges, 0), d=D.dist;
+  if(d.some(x=>x>30) || new Set(d).size!==6 || D.stale<1) return null;
+  for(let v=1; v<6; v++){ let c=0; for(const [u,ww] of D.adj[v]) if(d[u]+ww===d[v]) c++; if(c!==1) return null; }
+  const path=[5]; while(path[0]!==0) path.unshift(D.by[path[0]]);
+  if(path.length!==5) return null;
+  return {edges, D, path};
+}
+function genC(r){
+  for(let k=0;k<5000;k++){ const w=PIC_C.edges.map(()=>ri(r,1,12)); const c=okC(w); if(c) return c; }
+  return okC([8,1,12,3,10,4,2,4,8]);
+}
+const D_ASK=[[0,1],[0,3],[1,0],[1,3],[3,0],[3,1]];
+function genD(r){
+  for(let k=0;k<5000;k++){
+    const M=[...Array(4)].map((_,i)=>[...Array(4)].map((_,j)=> i===j ? 0 : (r()<0.4 ? INF : ri(r,1,9))));
+    const B=fwStep(fwStep(M,0),1), A=fwStep(B,2);
+    if(D_ASK.some(([i,j])=>A[i][j]>=INF)) continue;
+    const ch=D_ASK.filter(([i,j])=>A[i][j]!==B[i][j]);
+    if(ch.length<3 || ch.length>4) continue;
+    if(!ch.some(([i,j])=>B[i][j]>=INF) || !ch.some(([i,j])=>B[i][j]<INF)) continue;
+    return {B, A, ch};
+  }
+  const B=[[0,5,9,7],[INF,0,4,2],[5,10,0,12],[7,12,1,0]], A=fwStep(B,2);
+  return {B, A, ch:D_ASK.filter(([i,j])=>A[i][j]!==B[i][j])};
+}
+
+/* ---------- question bank ---------- */
+function buildQuestions(seed){
+  const r = rngFrom(seed);
+  const Q = [];
+
+  /* A — basics */
+  Q.push({id:"A1", block:"A", type:"multi", points:8,
+    pre:()=>graphHtml({pos:PIC_A1.pos, edges:PIC_A1.edges}),
+    text:"Розгляньте граф. Позначте <b>всі</b> правильні твердження.",
+    options:shuffle([["a","Граф має 3 компоненти зв'язності"],["b","У графі є цикл"],["c","Степінь вершини 2 дорівнює 3"],["d","Граф зв'язний"],["e","Вершини 1 і 3 суміжні"],["f","Якщо прибрати ребро 0–1, граф стане деревом"]], r),
+    answer:["a","b","c"],
+    explanation:"Компоненти: {0, 1, 2, 3}, {4, 5} і {6}. Цикл: 0 → 1 → 2 → 0. Без ребра 0–1 цикл зникне, але граф залишиться незв'язним, тому деревом не стане."});
+
+  const g2=genA2(r), arcs=[]; g2.forEach((l,i)=>l.forEach(j=>arcs.push([i,j])));
+  Q.push({id:"A2", block:"A", type:"matrixToggle", points:10, n:5,
+    pre:()=>`<pre class="src">${esc("vector<vector<int>> graph = {\n"+g2.map((l,i)=>"    "+(("{"+l.join(", ")+"}")+(i<4?",":"")).padEnd(10)+"// "+i).join("\n")+"\n};")}</pre>`,
+    text:"Граф орієнтований: <code>graph[i]</code> містить вершини, куди ведуть дуги з вершини i. Побудуйте матрицю суміжності: торкніться клітинок, де має стояти 1.",
+    answer:arcs,
+    hint:"Рядок i — звідки виходить дуга, стовпець j — куди вона веде.",
+    explanation:`Дуг ${arcs.length}, тому й одиниць ${arcs.length}. Матриця орієнтованого графа не мусить бути симетричною.`,
+    mistake:resp=>{ const A=new Set(arcs.map(a=>a+"")), extra=resp.filter(x=>!A.has(x+""));
+      const rev=extra.find(([i,j])=>A.has([j,i]+""));
+      return rev ? `Дуга ${rev[1]} → ${rev[0]} не означає, що є дуга ${rev[0]} → ${rev[1]}.` : null; }});
+
+  const g3=genA3(r);
+  Q.push({id:"A3", block:"A", type:"number", points:6,
+    text:`У неорієнтованому графі ${g3.deg.length} вершин. Їхні степені: <b>${g3.deg.join(", ")}</b>. Скільки в графі ребер?`,
+    answer:g3.m,
+    explanation:`Сума степенів дорівнює ${2*g3.m}, а це подвоєна кількість ребер: ${2*g3.m} / 2 = ${g3.m}.`,
+    mistake:resp=>Number(resp)===2*g3.m ? "Кожне ребро пораховано двічі, по разу з кожного кінця." : null});
+
+  /* B — DFS and BFS */
+  const GB=genB(r);
+  const adjTxt=`<pre class="src">${esc(GB.adj.map((l,i)=>`adj[${i}] = {${l.join(", ")}}`).join("\n"))}</pre>`;
+  const preB=()=>graphHtml({pos:GB.pos, edges:GB.edges, start:0})+adjTxt;
+  const layers=[]; GB.bfs.out.forEach(v=>{ const L=GB.bfs.lvl[v]; (layers[L]=layers[L]||[]).push(v); });
+  Q.push({id:"B1", block:"B", type:"order", points:8, graph:{pos:GB.pos, edges:GB.edges, start:0}, extra:adjTxt,
+    text:"Функція <code>bfs(adj, 0)</code> з уроку обходить граф за допомогою <b>черги</b>. Торкніться вершин у тому порядку, у якому їх виведе програма.",
+    answer:GB.bfs.out,
+    explanation:`Спочатку старт, потім усі його сусіди ${layers[1].join(", ")}. ${layers.slice(2).map((L,i)=>`Далі вершини на відстані ${i+2}: ${L.join(", ")}`).join(". ")}.`,
+    mistake:resp=>resp.length>2 && sameSeq(resp, GB.st.out.slice(0,resp.length)) ? "Це порядок для стека. Черга віддає вершину, яку додали найраніше." : null});
+  Q.push({id:"B2", block:"B", type:"order", points:10, graph:{pos:GB.pos, edges:GB.edges, start:0}, extra:adjTxt,
+    text:"Тепер той самий граф обходить функція <code>dfs(adj, 0)</code> з уроку. Вона зберігає вершини у <b>стеку</b> <code>vertex_stack</code> і ставить <code>visited = true</code> одразу під час додавання. Торкніться вершин у порядку виведення.",
+    answer:GB.st.out,
+    hint:"Записуйте стек на папері. <code>back()</code> повертає вершину, яку додали останньою.",
+    explanation:`Сусідів вершини 0 додано в порядку ${GB.adj[0].join(", ")}, тому першою зі стека виходить ${GB.adj[0][GB.adj[0].length-1]}. Хід обходу (вийшла вершина, у дужках — додано у стек): ${GB.st.trace.map(t=>t.c+(t.added.length?` (+${t.added.join(", ")})`:"")).join(" → ")}.`,
+    mistake:resp=>resp.length>2 && sameSeq(resp, GB.rec.slice(0,resp.length)) ? "Так працює рекурсивний обхід. У програмі з уроку зі стека першою виходить остання додана вершина." : null});
+  Q.push({id:"B3", block:"B", type:"bugLine", points:6, pre:preB,
+    text:`Програма мала обійти всі 7 вершин цього графа, але вивела лише <code>${bfsBug(GB.adj,0).join(" ")}</code>. Торкніться рядка з помилкою.`,
+    code:["void bfs(const vector<vector<int>>& adj, int start){","    queue<int> q;","    vector<bool> visited(adj.size(), false);","    q.push(start);","    visited[start] = true;","    while(!q.empty()){","        int current = q.front();","        cout<<current<<' ';","        q.pop();","        for(auto vertex: adj[start]){","            if(!visited[vertex]){","                visited[vertex] = true;","                q.push(vertex);","            }","        }","    }","}"],
+    answer:10,
+    explanation:"Треба писати <code>adj[current]</code>. Інакше програма щоразу переглядає сусідів стартової вершини й далі них не йде."});
+
+  /* C — Dijkstra */
+  const GC=genC(r), d=GC.D.dist;
+  const gC={pos:PIC_C.pos, edges:GC.edges, wpos:PIC_C.wpos, start:0};
+  const wOf=(u,v)=>(GC.edges.find(([a,b])=>(a===u&&b===v)||(a===v&&b===u))||[0,0,NaN])[2];
+  Q.push({id:"C1", block:"C", type:"grid", points:12, pre:()=>graphHtml(gC),
+    text:"Граф неорієнтований, на ребрах — ваги. Виконайте алгоритм Дейкстри від вершини 0. Заповніть масив <code>dist</code>: найкоротшу відстань від старту до кожної вершини.",
+    caption:"dist[i]", cells:[d], ask:[1,2,3,4,5].map(i=>[0,i]), rowLabels:["dist[i]"], colLabels:["0","1","2","3","4","5"], cornerLabel:"i",
+    hint:"Щоразу беріть необроблену вершину з найменшим <code>dist</code> і пробуйте покращити її сусідів: <code>dist[u] = min(dist[u], dist[v] + w)</code>.",
+    explanation:`dist = ${d.join(", ")}. Порядок обробки: ${GC.D.order.join(", ")}. ${GC.D.hist.map(h=>`Вершина ${h.v} спершу отримала ${h.old}, потім ${h.neu} через вершину ${h.via}.`).join(" ")}`,
+    mistake:resp=>{ for(const h of GC.D.hist){ const x=resp["0,"+h.v]; if(x!=null && Number(x)===h.old && h.old!==d[h.v]) return `dist[${h.v}] = ${h.old} — проміжне значення. Ви не оновили відстань після обробки вершини ${h.via}.`; } return null; }});
+  const pathLen=p=>p.slice(1).reduce((s,v,i)=>s+wOf(p[i],v),0);
+  Q.push({id:"C2", block:"C", type:"path", points:6, graph:gC, target:5,
+    text:"Для того самого графа покажіть найкоротший шлях з вершини 0 у вершину 5. Торкайтеся вершин по черзі: вибрати можна лише сусіда попередньої вершини.",
+    answer:GC.path,
+    hint:"Ідіть з кінця: шукайте сусіда v, для якого <code>dist[v] + w = dist[5]</code>.",
+    explanation:`Маршрут ${GC.path.join(" → ")}, довжина ${GC.path.slice(1).map((v,i)=>wOf(GC.path[i],v)).join(" + ")} = ${d[5]}. У зваженому графі порівнюємо суму ваг, а не кількість ребер.`,
+    mistake:resp=>resp.length>1 && resp[resp.length-1]===5 && resp.length<GC.path.length && !isNaN(pathLen(resp)) ? `Менше ребер не означає коротший шлях: ваш маршрут має довжину ${pathLen(resp)}.` : null});
+  Q.push({id:"C3", block:"C", type:"single", points:6,
+    text:"Під час роботи <code>shortest_path</code> з <code>priority_queue</code> дістали пару <code>(−9, 4)</code>. У цей момент <code>dist[4] = 6</code>. Що зробить програма?",
+    options:shuffle([["a","Пропустить пару: до вершини 4 вже знайдено коротший шлях"],["b","Запише dist[4] = 9 і перегляне сусідів вершини 4"],["c","Завершить цикл while, бо всі відстані вже остаточні"],["d","Покладе пару назад у чергу, щоб обробити її пізніше"]], r),
+    answer:"a",
+    explanation:"Відстань у парі записана з мінусом, тож це 9. Умова <code>-min_dist.first > dist[vertex]</code>, тобто 9 > 6, істинна, тому виконується <code>continue</code>."});
+
+  /* D — Floyd–Warshall (D2 removed) */
+  const GD=genD(r), lbl=["0","1","2","3"];
+  Q.push({id:"D1", block:"D", type:"grid", points:10,
+    text:"Граф орієнтований, 4 вершини. Ітерації <code>k = 0</code> і <code>k = 1</code> вже виконано, матриця має такий вигляд. Виконайте ітерацію <code>k = 2</code> і заповніть жовті клітинки.",
+    src:{caption:"dist до ітерації k = 2", cells:GD.B.map(rw=>rw.map(fmtInf))},
+    caption:"dist після ітерації k = 2", cells:GD.A.map(rw=>rw.map(fmtInf)), ask:D_ASK,
+    rowLabels:lbl, colLabels:lbl, cornerLabel:"i \\ j", zeroUnless:GD.ch,
+    hint:"<code>dist[i][j] = min(dist[i][j], dist[i][2] + dist[2][j])</code>. Рядок 2 і стовпець 2 не змінюються.",
+    explanation:`Змінилися клітинки: ${GD.ch.map(([i,j])=>`dist[${i}][${j}] = ${GD.B[i][2]} + ${GD.B[2][j]} = ${GD.A[i][j]}`).join(", ")}. Для решти шлях через вершину 2 не коротший. Якщо жодна змінена клітинка не заповнена правильно, за завдання 0 балів.`,
+    mistake:resp=>GD.ch.some(([i,j])=>GD.B[i][j]<INF && Number(resp[i+","+j])===GD.B[i][j]) && GD.ch.every(([i,j])=>{ const x=resp[i+","+j]; return GD.B[i][j]>=INF ? (x==null || x==="") : Number(x)===GD.B[i][j]; }) ? "Ви переписали значення з матриці до ітерації. Перевірте шлях через вершину 2: dist[i][2] + dist[2][j]." : null});
+
+  /* E — summary */
+  Q.push({id:"E1", block:"E", type:"match", points:6,
+    text:"Доберіть до кожної задачі алгоритм, який підходить найкраще.",
+    left:[["l1","Обійти мережу друзів шарами: спочатку друзі, потім друзі друзів"],["l2","Обійти граф углиб, щоразу беручи останню знайдену вершину"],["l3","Знайти найкоротші відстані від одного міста до всіх інших, усі дороги мають додатну довжину"],["l4","Знайти найкоротші відстані між усіма парами 50 вершин. Є від'ємні ваги, але немає циклів від'ємної довжини"]],
+    right:shuffle([["bfs","BFS"],["dfs","DFS"],["dij","Дейкстра"],["fw","Флойд — Воршелл"]], r),
+    answer:{l1:"bfs",l2:"dfs",l3:"dij",l4:"fw"},
+    explanation:"Черга дає обхід шарами, стек — углиб. Дейкстра рахує відстані від одного старту й потребує ваг ≥ 0. Флойд — Воршелл обробляє всі пари одразу й допускає від'ємні ваги."});
+  Q.push({id:"E2", block:"E", type:"match", points:6,
+    text:"Доберіть до кожної дії її складність. V — кількість вершин, E — кількість ребер.",
+    left:[["l1","Перевірити за матрицею суміжності, чи є ребро i–j"],["l2","Обійти граф BFS зі списком суміжності"],["l3","Алгоритм Дейкстри з пріоритетною чергою"],["l4","Алгоритм Флойда — Воршелла"]],
+    right:shuffle([["c1","O(1)"],["c2","O(V + E)"],["c3","O((V + E) · log V)"],["c4","O(V³)"]], r),
+    answer:{l1:"c1",l2:"c2",l3:"c3",l4:"c4"},
+    explanation:"Клітинку матриці читаємо одразу. BFS переглядає кожну вершину і її список один раз. Купа додає множник log V. Три вкладені цикли дають V³."});
+  return Q;
+}
+const MAX_POINTS = 94;
+
+/* ---------- scoring ---------- */
+function fraction(q, resp){
+  if(resp==null) return 0;
+  switch(q.type){
+    case "single": case "bugLine": return resp===q.answer ? 1 : 0;
+    case "number": return (String(resp).trim()!=="" && Number(resp)===q.answer) ? 1 : 0;
+    case "multi": { const good=resp.filter(x=>q.answer.includes(x)).length, bad=resp.length-good; return Math.max(0,(good-bad)/q.answer.length); }
+    case "match": { const keys=Object.keys(q.answer); return keys.filter(k=>resp[k]===q.answer[k]).length/keys.length; }
+    case "grid": {
+      const right=([i,j])=>{ const x=resp[i+","+j]; return x!=null && String(x).trim()!=="" && Number(x)===q.cells[i][j]; };
+      if(q.zeroUnless && !q.zeroUnless.some(right)) return 0;
+      return q.ask.filter(right).length/q.ask.length;
+    }
+    case "matrixToggle": { const A=new Set(q.answer.map(a=>a+"")), good=resp.filter(x=>A.has(x+"")).length, extra=resp.length-good; return Math.max(0,(good-extra/2)/q.answer.length); }
+    case "order": { let i=1; while(i<q.answer.length && resp[i]===q.answer[i]) i++; return (i-1)/(q.answer.length-1); }
+    case "path": return sameSeq(resp, q.answer) ? 1 : 0;
+  }
+  return 0;
+}
+const round05 = x => Math.round(x*2)/2;
+function award(q, a){ if(!a || !a.submitted) return 0; const f = fraction(q, a.resp); return round05(q.points * f * (a.hint ? 0.5 : 1)); }
+function gradeOf(score){ const pct=score/MAX_POINTS*100; for(const [min,g] of GRADES) if(pct>=min-1e-9) return g; return 1; }
+const fmtPts = x => String(x).replace(".", ",");
+
+/* ---------- state ---------- */
+let S = null, Q = [];
+function save(){ store.set(S); }
+function newState(name, cls){
+  return { name, cls, mode:"control", seed: Math.floor(Math.random()*90000)+10000, started: Date.now(), finished:null, idx:0, screen:"intro", answers:{}, draft:{} };
+}
+
+/* ---------- top bar ---------- */
+function updateBar(){
+  const bar=$("#bar");
+  const show = S && (S.screen==="q" || S.screen==="block");
+  bar.hidden = !show;
+  if(!show) return;
+  const q = Q[S.idx], b = BLOCKS.find(b=>b.id===q.block);
+  $("#barTitle").textContent = `${S.idx+1} з ${Q.length} · ${b.title}`;
+  $("#progress").innerHTML = Q.map((x,i)=>`<span class="${S.answers[x.id]?.submitted?'done':(i===S.idx?'now':'')}"></span>`).join("");
+}
+
+/* ---------- screens ---------- */
+const app = $("#app");
+function render(){
+  updateBar();
+  window.scrollTo({top:0});
+  if(!S) return renderStart();
+  if(S.screen==="intro") return renderIntro();
+  if(S.screen==="q") return renderQuestion();
+  if(S.screen==="block") return renderBlockDone();
+  if(S.screen==="results") return renderResults();
+}
+
+function renderStart(){
+  const saved = store.get();
+  const resumable = saved && !saved.finished;
+  const finishedSaved = saved && saved.finished;
+  app.innerHTML = `
+  <section class="screen stack" style="padding-top:28px">
+    <div class="stack" style="gap:10px">
+      <div class="eyebrow">Інформатика · C++</div>
+      <h1>Основи теорії графів</h1>
+      <p class="muted">Тест за уроками «Теорія графів», «Обхід графа DFS і BFS», «Дейкстра з пріоритетною чергою» та «Алгоритм Флойда — Воршелла». 12 завдань, ${MAX_POINTS} бали, близько 30 хвилин.</p>
+    </div>
+    ${resumable ? `<div class="panel stack"><p><b>Знайдено незавершений тест</b> (${esc(saved.name)}, ${esc(saved.cls)}). Можна продовжити з того місця, де зупинилися.</p><div class="actions"><button class="btn" id="resume">Продовжити тест</button></div></div>` : ""}
+    ${finishedSaved ? `<div class="panel stack"><p><b>Ви вже завершили тест</b> (${esc(saved.name)}): ${fmtPts(saved.total)} з ${MAX_POINTS} балів.</p><div class="actions"><button class="btn ghost" id="showres">Переглянути результат</button></div></div>` : ""}
+    <form class="panel stack" id="startForm" novalidate>
+      <label class="field">Прізвище та ім'я<input class="text" id="fName" autocomplete="name" placeholder="Наприклад, Коваленко Марія" maxlength="60"></label>
+      <label class="field">Клас<input class="text" id="fClass" placeholder="Наприклад, 10-А" maxlength="12"></label>
+      <p class="warn" id="startErr" hidden>Введіть прізвище, ім'я та клас.</p>
+      <div class="actions"><button class="btn" type="submit" id="startBtn">Далі</button></div>
+    </form>
+  </section>`;
+  if(resumable) $("#resume").onclick=()=>{ S=saved; Q=buildQuestions(S.seed); render(); };
+  if(finishedSaved) $("#showres").onclick=()=>{ S=saved; Q=buildQuestions(S.seed); render(); };
+  $("#startForm").onsubmit = e => {
+    e.preventDefault();
+    const name=$("#fName").value.trim(), cls=$("#fClass").value.trim();
+    if(name.length<3 || !cls){ $("#startErr").hidden=false; return; }
+    S=newState(name, cls); Q=buildQuestions(S.seed); save(); render();
+  };
+}
+
+function renderIntro(){
+  app.innerHTML = `
+  <section class="screen stack" style="padding-top:28px">
+    <h2>Перед початком</h2>
+    <div class="panel stack">
+      <ul class="plain">
+        <li>5 блоків, 12 завдань, разом ${MAX_POINTS} бали. Оцінка — за 12-бальною шкалою. Час не обмежено.</li>
+        <li>Кожне завдання здається <b>один раз</b>, повернутися до нього не можна.</li>
+        <li>Кнопка «Підказка» є не всюди. Вона зменшує бал за завдання <b>вдвічі</b>.</li>
+        <li>Рахуйте на папері. Середовищем програмування і сайтом з уроками не користуємося.</li>
+        <li>Вершини нумеруються з 0. Сусідів перебираємо в тому порядку, у якому вони записані в списку суміжності.</li>
+      </ul>
+      <p class="note">Учень: ${esc(S.name)}, ${esc(S.cls)} · варіант ${S.seed}</p>
+    </div>
+    <div class="actions"><button class="btn ghost" id="back">Змінити дані</button><button class="btn" id="go">Почати</button></div>
+  </section>`;
+  $("#back").onclick=()=>{ store.clear(); S=null; render(); };
+  $("#go").onclick=()=>{ S.started=Date.now(); S.screen="q"; save(); render(); };
+}
+
+/* ----- graph picture: lines in SVG, vertices and weights as HTML so they stay ≥ 44 px on a phone ----- */
+function graphHtml(G, o={}){
+  const xs=G.pos.map(p=>p[0]), ys=G.pos.map(p=>p[1]);
+  const x0=Math.min(...xs), y0=Math.min(...ys), W=Math.max(...xs)-x0, H=Math.max(...ys)-y0;
+  const px=x=>((x-x0)/W*100).toFixed(2), py=y=>((y-y0)/H*100).toFixed(2);
+  const ar=W/H, ars=Math.max(1.05, ar*0.62);
+  const ek=(u,v)=>u<v?u+"-"+v:v+"-"+u;
+  const lines=G.edges.map(([u,v])=>{ const [a,b]=[G.pos[u],G.pos[v]]; const c=o.edgeCls?.[ek(u,v)]||"";
+    return `<line class="${c}" x1="${px(a[0])}" y1="${py(a[1])}" x2="${px(b[0])}" y2="${py(b[1])}" vector-effect="non-scaling-stroke"/>`; }).join("");
+  const wts=G.edges.map((e,i)=>{ if(e[2]==null) return ""; const p=G.wpos?G.wpos[i]:[(G.pos[e[0]][0]+G.pos[e[1]][0])/2,(G.pos[e[0]][1]+G.pos[e[1]][1])/2];
+    return `<span class="gw" style="left:${px(p[0])}%;top:${py(p[1])}%">${e[2]}</span>`; }).join("");
+  const nodes=G.pos.map((p,v)=>{
+    const cls=[v===G.start?"start":"", o.nodeCls?.[v]||""].join(" ");
+    const bd=o.badge?.[v]!=null?`<span class="bd">${o.badge[v]}</span>`:"";
+    const st=`left:${px(p[0])}%;top:${py(p[1])}%`;
+    return o.interactive
+      ? `<button type="button" class="gv ${cls}" data-v="${v}" style="${st}" aria-label="Вершина ${v}" ${o.disabled?.[v]?"aria-disabled=\"true\"":""}>${v}${bd}</button>`
+      : `<span class="gv ${cls}" style="${st}">${v}${bd}</span>`;
+  }).join("");
+  const sl = G.start!=null ? `<span class="gst" style="left:${px(G.pos[G.start][0])}%;top:${py(G.pos[G.start][1])}%">старт</span>` : "";
+  return `<div class="gwrap"><div class="gin" style="--ar:${ar.toFixed(3)};--ars:${ars.toFixed(3)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${wts}${sl}${nodes}</div></div>`;
+}
+const pathEdges = p => p.slice(1).map((v,i)=>p[i]<v?p[i]+"-"+v:v+"-"+p[i]);
+function seqHtml(seq, ref){ return seq.map((v,i)=> ref && i>0 && seq.slice(0,i+1).some((x,j)=>x!==ref[j]) ? `<span class="bad">${v}</span>` : v).join(" "); }
+
+/* ----- question rendering ----- */
+function tableHtml({cells, ask=[], rowLabels, colLabels, cornerLabel="", cls="", resp={}, review=false, inputs=true}){
+  const askSet=new Set(ask.map(([i,j])=>i+","+j));
+  let h=`<table class="dp"><thead><tr><th>${esc(cornerLabel)}</th>${colLabels.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>`;
+  cells.forEach((row,i)=>{
+    h+=`<tr><th class="rowh">${esc(rowLabels[i])}</th>`;
+    row.forEach((v,j)=>{
+      const k=i+","+j;
+      if(askSet.has(k) && inputs){
+        const val=resp[k]??"";
+        if(review){
+          const right = String(val).trim()!=="" && Number(val)===v;
+          h+= right ? `<td class="ok">${v}</td>` : `<td class="no" title="Ваша відповідь: ${esc(val||"—")}">${val!==""?`<s class="wrong">${esc(val)}</s>`:""}${v}</td>`;
+          return;
+        }
+        h+=`<td class="ask"><input data-k="${k}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${esc(val)}" aria-label="клітинка ${i}, ${j}"></td>`;
+      } else h+=`<td class="${cls}">${v}</td>`;
+    });
+    h+="</tr>";
+  });
+  return h+"</tbody></table>";
+}
+function srcTable(src){ return `<figure><figcaption>${esc(src.caption)}</figcaption><div class="scroll">${tableHtml({cells:src.cells, rowLabels:src.cells.map((_,i)=>String(i)), colLabels:src.cells[0].map((_,j)=>String(j)), cornerLabel:"i \\ j", cls:"src", inputs:false})}</div></figure>`; }
+
+function matrixHtml(q, resp, review){
+  const on=new Set((resp||[]).map(x=>x+"")), ans=new Set(q.answer.map(x=>x+"")), n=q.n;
+  let h=`<div class="scroll"><table class="dp"><thead><tr><th>i \\ j</th>${[...Array(n)].map((_,j)=>`<th>${j}</th>`).join("")}</tr></thead><tbody>`;
+  for(let i=0;i<n;i++){
+    h+=`<tr><th class="rowh">${i}</th>`;
+    for(let j=0;j<n;j++){
+      const k=[i,j]+"", mine=on.has(k)?1:0, right=ans.has(k)?1:0;
+      if(review) h+= mine===right ? `<td class="${right?"ok":""}">${right}</td>` : `<td class="no"><s class="wrong">${mine}</s>${right}</td>`;
+      else h+=`<td class="${mine?"on":""}"><button type="button" class="mt" data-k="${k}" aria-pressed="${!!mine}" aria-label="рядок ${i}, стовпець ${j}">${mine}</button></td>`;
+    }
+    h+="</tr>";
+  }
+  return h+"</tbody></table></div>";
+}
+
+function bodyHtml(q, resp, review){
+  resp = resp ?? null;
+  const pre = q.pre ? q.pre() : "";
+  switch(q.type){
+    case "single": case "multi": {
+      const t = q.type==="single" ? "radio" : "checkbox";
+      return pre+`<div class="opts" role="${q.type==='single'?'radiogroup':'group'}">${q.options.map(([id,txt])=>{
+        const checked = q.type==="single" ? resp===id : (resp||[]).includes(id);
+        const correct = q.type==="single" ? q.answer===id : q.answer.includes(id);
+        const cls = review ? (correct ? "ok" : (checked ? "no" : "")) : "";
+        return `<label class="opt ${cls}"><input type="${t}" name="opt" value="${id}" ${checked?"checked":""} ${review?"disabled":""}><span>${esc(txt)}</span></label>`;
+      }).join("")}</div>`;
+    }
+    case "match":
+      return pre+`<div class="match">${q.left.map(([k,txt])=>{
+        const v = resp?.[k] ?? "";
+        const st = review ? (v===q.answer[k] ? "border-color:var(--good)" : "border-color:var(--bad)") : "";
+        return `<div class="match-row"><span class="lbl">${esc(txt)}</span><select data-k="${k}" style="${st}" ${review?"disabled":""} aria-label="${esc(txt)}"><option value="">— оберіть —</option>${q.right.map(([id,rt])=>`<option value="${id}" ${v===id?"selected":""}>${esc(rt)}</option>`).join("")}</select></div>`;
+      }).join("")}</div>`;
+    case "number":
+      return pre+`<label class="row"><span>Відповідь:</span><input class="num" id="numIn" inputmode="numeric" pattern="[0-9]*" maxlength="6" value="${esc(resp??"")}" ${review?"disabled":""}></label>${review&&resp!==q.answer?`<p>Правильна відповідь: <b>${q.answer}</b></p>`:""}`;
+    case "bugLine":
+      return pre+`<div class="code" role="group" aria-label="Код програми">${q.code.map((ln,i)=>{
+        const n=i+1, sel=resp===n;
+        const cls = review ? (n===q.answer ? "ok" : (sel ? "no" : "")) : "";
+        return `<button type="button" class="ln ${cls}" data-n="${n}" aria-pressed="${sel}" ${review?"disabled":""}><span class="no">${n}</span>${esc(ln)}</button>`;
+      }).join("")}</div>`;
+    case "grid":
+      return pre+`<div class="tables">${q.src?srcTable(q.src):""}<figure><figcaption>${esc(q.caption)}</figcaption><div class="scroll">${tableHtml({cells:q.cells, ask:q.ask, rowLabels:q.rowLabels, colLabels:q.colLabels, cornerLabel:q.cornerLabel, resp:resp||{}, review})}</div></figure></div>`;
+    case "matrixToggle":
+      return pre+matrixHtml(q, resp, review)+(review?"":`<p class="note" style="text-align:center">Торкання змінює 0 на 1 і навпаки.</p>`);
+    case "order": {
+      const seq = resp && resp.length ? resp : [q.graph.start];
+      if(review){
+        const badge={}; q.answer.forEach((v,i)=>badge[v]=i+1);
+        return graphHtml(q.graph,{badge})+q.extra+`<div class="stack" style="gap:4px"><div class="outrow"><span>Ваша відповідь:</span><span class="seq">${seqHtml(seq, q.answer)}</span></div><div class="outrow"><span>Правильна:</span><span class="seq">${q.answer.join(" ")}</span></div></div>`;
+      }
+      const badge={}, nodeCls={}; seq.forEach((v,i)=>{ badge[v]=i+1; nodeCls[v]="on"; });
+      return `<div id="wg">${graphHtml(q.graph,{interactive:true, badge, nodeCls})}</div>${q.extra}<div class="outrow"><span>Виведення:</span><span class="seq" id="outSeq">${seq.join(" ")}</span><span class="spacer" style="flex:1"></span><button type="button" class="btn ghost small" id="wReset">Скинути</button></div><p class="note">Повторне торкання останньої вершини скасовує вибір.</p>`;
+    }
+    case "path": {
+      const seq = resp && resp.length ? resp : [q.graph.start];
+      const len = q.graph.edges, w=(u,v)=>(len.find(([a,b])=>(a===u&&b===v)||(a===v&&b===u))||[0,0,"?"])[2];
+      const sum = seq.length>1 ? `${seq.slice(1).map((v,i)=>w(seq[i],v)).join(" + ")} = ${seq.slice(1).reduce((s,v,i)=>s+w(seq[i],v),0)}` : "0";
+      if(review){
+        const edgeCls={}; pathEdges(seq).forEach(k=>edgeCls[k]="no"); pathEdges(q.answer).forEach(k=>edgeCls[k]="ok");
+        return graphHtml(q.graph,{edgeCls})+`<div class="stack" style="gap:4px"><div class="outrow"><span>Ваш маршрут:</span><span class="seq">${seqHtml(seq, q.answer)}</span><span class="muted">(${sum})</span></div><div class="outrow"><span>Правильний:</span><span class="seq">${q.answer.join(" → ")}</span></div></div>`;
+      }
+      const edgeCls={}, nodeCls={}, disabled={}; pathEdges(seq).forEach(k=>edgeCls[k]="hl"); seq.forEach(v=>nodeCls[v]="on");
+      const last=seq[seq.length-1], nb=new Set(len.filter(([a,b])=>a===last||b===last).map(([a,b])=>a===last?b:a));
+      q.graph.pos.forEach((_,v)=>{ if(v!==last && (seq.includes(v) || !nb.has(v))){ disabled[v]=true; if(!seq.includes(v)) nodeCls[v]="dim"; } });
+      return `<div id="wg">${graphHtml(q.graph,{interactive:true, edgeCls, nodeCls, disabled})}</div><div class="outrow"><span>Маршрут:</span><span class="seq">${seq.join(" → ")}</span><span class="muted">довжина ${sum}</span><span style="flex:1"></span><button type="button" class="btn ghost small" id="wReset">Скинути</button></div><p class="note">Повторне торкання останньої вершини скасовує вибір.</p>`;
+    }
+  }
+  return "";
+}
+
+function readResp(q, root){
+  switch(q.type){
+    case "single": { const c=root.querySelector('input[name="opt"]:checked'); return c?c.value:null; }
+    case "multi": return [...root.querySelectorAll('input[name="opt"]:checked')].map(x=>x.value);
+    case "match": { const o={}; root.querySelectorAll("select[data-k]").forEach(s=>{ if(s.value) o[s.dataset.k]=s.value; }); return o; }
+    case "number": return $("#numIn",root).value.trim();
+    case "bugLine": { const b=root.querySelector('.ln[aria-pressed="true"]'); return b?Number(b.dataset.n):null; }
+    case "grid": { const o={}; root.querySelectorAll("input[data-k]").forEach(x=>{ if(x.value.trim()!=="") o[x.dataset.k]=x.value.trim(); }); return o; }
+    case "matrixToggle": return [...root.querySelectorAll('.mt[aria-pressed="true"]')].map(b=>b.dataset.k.split(",").map(Number));
+    case "order": case "path": return (root._work||[q.graph.start]).slice();
+  }
+}
+function isEmpty(q, resp){
+  if(resp==null) return true;
+  if(q.type==="number") return resp==="";
+  if(q.type==="order" || q.type==="path") return resp.length<=1;
+  if(Array.isArray(resp)) return resp.length===0;
+  if(typeof resp==="object") return Object.keys(resp).length===0;
+  return false;
+}
+function warnText(q, resp){
+  if(isEmpty(q, resp)) return "Ви ще не дали відповіді.";
+  let miss=0;
+  if(q.type==="grid") miss=q.ask.length - Object.keys(resp).length;
+  if(q.type==="match") miss=q.left.length - Object.keys(resp).length;
+  if(miss) return `Не заповнено полів: ${miss}.`;
+  if(q.type==="order" && resp.length<q.graph.pos.length) return `Вибрано ${resp.length} з ${q.graph.pos.length} вершин.`;
+  if(q.type==="path" && resp[resp.length-1]!==q.target) return `Маршрут ще не дійшов до вершини ${q.target}.`;
+  return "";
+}
+
+function renderQuestion(){
+  const q=Q[S.idx], a=S.answers[q.id]||{}, b=BLOCKS.find(x=>x.id===q.block);
+  const resp = S.draft[q.id] ?? null;
+  app.innerHTML = `
+  <section class="screen stack" id="qroot">
+    <div class="qhead"><div class="eyebrow">Блок ${q.block} · ${esc(b.title)}</div><div class="pts">${q.points} балів${a.hint?" · підказка −50 %":""}</div></div>
+    <div class="panel stack">
+      <div class="qtext">${q.text}</div>
+      <div id="body" class="stack">${bodyHtml(q, resp, false)}</div>
+      ${q.hint && a.hint ? `<div class="hint"><b>Підказка.</b> ${q.hint}</div>` : ""}
+      <div id="hintAsk" hidden class="hint stack" style="gap:10px"><p>Показати підказку? Бал за це завдання зменшиться вдвічі.</p><div class="actions"><button class="btn ghost small" id="hintNo">Ні</button><button class="btn small" id="hintYes">Показати</button></div></div>
+      <p class="warn" id="emptyWarn" hidden></p>
+    </div>
+    <div class="actions">
+      ${q.hint && !a.hint ? `<button class="btn ghost" id="hintBtn">Підказка</button>` : ""}
+      <span class="spacer"></span>
+      <button class="btn" id="submit">Відповісти</button>
+    </div>
+  </section>`;
+  const root=$("#qroot");
+  function keepDraft(){ S.draft[q.id]=readResp(q, root); save(); }
+  // order / path: the graph widget redraws itself on every tap
+  if(q.type==="order" || q.type==="path"){
+    root._work = resp && resp.length ? resp.slice() : [q.graph.start];
+    const redraw = focusV => {
+      $("#body",root).innerHTML = bodyHtml(q, root._work, false);
+      bind();
+      if(focusV!=null){ const el=root.querySelector(`.gv[data-v="${focusV}"]`); if(el) el.focus(); }
+    };
+    const bind = () => {
+      root.querySelectorAll("button.gv").forEach(btn=>btn.onclick=()=>{
+        const v=Number(btn.dataset.v), w=root._work, last=w[w.length-1];
+        if(btn.getAttribute("aria-disabled")==="true") return;
+        if(v===last){ if(w.length>1) w.pop(); }
+        else if(!w.includes(v)) w.push(v);
+        else return;
+        keepDraft(); redraw(v);
+      });
+      const rs=$("#wReset",root); if(rs) rs.onclick=()=>{ root._work=[q.graph.start]; keepDraft(); redraw(); };
+    };
+    bind();
+  }
+  root.querySelectorAll(".ln").forEach(btn=>btn.onclick=()=>{ root.querySelectorAll(".ln").forEach(x=>x.setAttribute("aria-pressed","false")); btn.setAttribute("aria-pressed","true"); keepDraft(); });
+  root.querySelectorAll(".mt").forEach(btn=>btn.onclick=()=>{ const on=btn.getAttribute("aria-pressed")!=="true"; btn.setAttribute("aria-pressed", on); btn.textContent=on?"1":"0"; btn.parentElement.classList.toggle("on", on); keepDraft(); });
+  root.querySelectorAll("input,select").forEach(el=>el.addEventListener("input", keepDraft));
+  root.querySelectorAll("input[data-k]").forEach(el=>el.addEventListener("input",()=>{ el.value=el.value.replace(/[^0-9]/g,""); }));
+  const num=$("#numIn",root); if(num) num.addEventListener("input",()=>{ num.value=num.value.replace(/[^0-9]/g,""); });
+  const cellInputs=[...root.querySelectorAll("input[data-k]")];
+  cellInputs.forEach((el,i)=>el.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); (cellInputs[i+1]||$("#submit")).focus(); } }));
+  const hb=$("#hintBtn"); if(hb) hb.onclick=()=>{ $("#hintAsk").hidden=false; hb.hidden=true; };
+  const hn=$("#hintNo"); if(hn) hn.onclick=()=>{ $("#hintAsk").hidden=true; if(hb) hb.hidden=false; };
+  const hy=$("#hintYes"); if(hy) hy.onclick=()=>{ keepDraft(); S.answers[q.id]={...(S.answers[q.id]||{}), hint:true}; save(); renderQuestion(); };
+  let confirmEmpty=false;
+  $("#submit").onclick=()=>{
+    const r=readResp(q, root), w=warnText(q, r);
+    if(w && !confirmEmpty){
+      const el=$("#emptyWarn"); el.hidden=false;
+      el.textContent = w+" Натисніть кнопку ще раз, щоб усе одно продовжити.";
+      confirmEmpty=true; return;
+    }
+    S.answers[q.id]={...(S.answers[q.id]||{}), resp:r, submitted:true};
+    delete S.draft[q.id]; save();
+    advance(); updateBar();
+  };
+}
+
+function advance(){
+  const q=Q[S.idx], nxt=Q[S.idx+1];
+  if(!nxt){ finish(); return; }
+  if(nxt.block!==q.block){ S.screen="block"; save(); render(); return; }
+  S.idx++; save(); render();
+}
+
+function blockScore(bid){ const qs=Q.filter(q=>q.block===bid); return {got:qs.reduce((s,q)=>s+award(q,S.answers[q.id]),0), max:qs.reduce((s,q)=>s+q.points,0)}; }
+
+function renderBlockDone(){
+  const q=Q[S.idx], b=BLOCKS.find(x=>x.id===q.block), nb=BLOCKS.find(x=>x.id===Q[S.idx+1].block);
+  app.innerHTML = `
+  <section class="screen stack" style="padding-top:12px">
+    <div class="panel stack">
+      <div class="eyebrow">Блок ${b.id} завершено</div>
+      <h2>${esc(b.title)}</h2>
+      <p class="muted">Відповіді збережено. Результати буде видно наприкінці.</p>
+    </div>
+    <p>Далі: <b>блок ${nb.id} · ${esc(nb.title)}</b></p>
+    <div class="actions"><button class="btn" id="cont">Продовжити</button></div>
+  </section>`;
+  $("#cont").onclick=()=>{ S.idx++; S.screen="q"; save(); render(); };
+  $("#cont").focus();
+}
+
+function finish(){
+  S.finished=Date.now(); S.screen="results";
+  S.total=Q.reduce((s,q)=>s+award(q,S.answers[q.id]),0);
+  S.send = window.RESULTS_URL ? "sending" : null;
+  save(); render();
+  sendResult();
+}
+
+/* Надсилання результату в Google-таблицю (адреса — у informatics/results-config.js) */
+async function sendResult(){
+  if(!window.RESULTS_URL || !S || !S.finished) return;
+  const st=S; st.send="sending"; save(); showSend();
+  const data={ test:TEST_NAME, code:ACCESS, name:st.name, cls:st.cls,
+    variant:`${st.seed}`,
+    blocks:BLOCKS.map(b=>({title:`${b.id}. ${b.title}`, got:blockScore(b.id).got})).concat([{title:"Оцінка (12-бальна)", got:gradeOf(st.total)}]),
+    total:st.total, max:MAX_POINTS, startedAt:new Date(st.started).toISOString(), finishedAt:new Date(st.finished).toISOString() };
+  const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),15000);
+  try{
+    await fetch(window.RESULTS_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data),signal:ctrl.signal});
+    st.send="ok";
+  }catch(e){ st.send="fail"; }
+  finally{ clearTimeout(t); }
+  if(S===st){ save(); showSend(); }
+}
+function showSend(){
+  const el=$("#sendStatus"); if(!el) return;
+  const m={ sending:"Надсилаємо результат учителю…", ok:"✓ Результат надіслано вчителю.",
+    fail:"Не вдалося надіслати результат. Перевірте інтернет і спробуйте ще раз або надішліть учителю рядок нижче." }[S.send];
+  el.hidden=!m; el.textContent=m||"";
+  el.style.color = S.send==="ok" ? "var(--good)" : S.send==="fail" ? "var(--bad)" : "";
+  const b=$("#resend"); if(b) b.hidden = S.send!=="fail";
+}
+
+function checksum(str){ let h=2166136261; for(const ch of str){ h^=ch.codePointAt(0); h=Math.imul(h,16777619); } return (h>>>0).toString(36).toUpperCase().slice(0,5); }
+function resultCode(){
+  const parts = BLOCKS.map(b=>{ const s=blockScore(b.id); return `${b.id}${fmtPts(s.got)}/${s.max}`; }).join(" ");
+  const mins = Math.max(1, Math.round((S.finished-S.started)/60000));
+  const d=new Date(S.finished); const date=`${String(d.getDate()).padStart(2,"0")}.${String(d.getMonth()+1).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  const body = `Графи-тест | ${S.name}, ${S.cls} | ${fmtPts(S.total)}/${MAX_POINTS}, оцінка ${gradeOf(S.total)} | ${parts} | ${mins} хв | варіант ${S.seed} | ${date}`;
+  return body + " | #" + checksum(body);
+}
+
+function renderResults(){
+  const total=S.total, grade=gradeOf(total);
+  const code=resultCode();
+  app.innerHTML = `
+  <section class="screen stack" style="padding-top:28px">
+    <div class="stack" style="gap:6px">
+      <div class="eyebrow">Тест завершено</div>
+      <h1>${esc(S.name)}</h1>
+      <p class="muted">${esc(S.cls)} · варіант ${S.seed}</p>
+    </div>
+    <div class="panel score">
+      <div><div class="big">${fmtPts(total)}</div><div class="muted">балів з ${MAX_POINTS}</div></div>
+      <div><div class="grade">${grade}</div><div class="muted">за 12-бальною шкалою</div></div>
+    </div>
+    <p class="note" id="sendStatus" role="status" hidden></p>
+    <div class="actions" style="justify-content:flex-start"><button class="btn small" id="resend" hidden>Надіслати ще раз</button></div>
+    <div class="panel stack">
+      <h3>Надішліть цей рядок учителю</h3>
+      <div class="codebox" id="code">${esc(code)}</div>
+      <div class="actions"><span class="note" id="copied" style="flex:1"></span><button class="btn small" id="copy">Скопіювати</button></div>
+    </div>
+    <div class="panel stack">
+      <h3>Результат за блоками</h3>
+      <div class="bars">${BLOCKS.map(b=>{ const s=blockScore(b.id), p=s.got/s.max, weak=p<0.6;
+        return `<div class="barrow"><span class="name">${b.id}. ${esc(b.title)}</span><span class="val">${fmtPts(s.got)} / ${s.max}</span><div class="track"><div class="fill ${weak?"weak":""}" style="width:${Math.round(p*100)}%"></div></div>${weak&&b.lesson?`<a href="${LESSON_BASE}${b.lesson}" target="_blank" rel="noopener">Повторити урок «${esc(b.title)}» ↗</a>`:""}</div>`; }).join("")}</div>
+    </div>
+    <div class="stack">
+      <h3>Розбір завдань</h3>
+      <div class="review">${Q.map((q,i)=>{ const a=S.answers[q.id], got=award(q,a), f=a?.submitted?fraction(q,a.resp):0;
+        const st = !a?.submitted ? ["no","Без відповіді"] : f===1 ? ["ok","Правильно"] : f>0 ? ["part","Частково"] : ["no","Неправильно"];
+        const mis = a?.submitted && f<1 && q.mistake && a.resp!=null ? q.mistake(a.resp) : null;
+        return `<details class="ritem"><summary class="top" style="cursor:pointer;list-style:none"><span><b>${i+1}.</b> ${esc(BLOCKS.find(b=>b.id===q.block).title)}${a?.hint?" · 💡":""}</span><span class="chip ${st[0]}">${st[1]} · ${fmtPts(got)}/${q.points}</span></summary>
+          <div class="stack" style="margin-top:10px"><div class="qtext">${q.text}</div>${bodyHtml(q, a?.resp??null, true)}<div class="feedback ${st[0]==="ok"?"ok":st[0]==="part"?"part":"no"}">${mis?`<span class="mistake">${esc(mis)}</span>`:""}<span>${q.explanation}</span></div></div></details>`; }).join("")}</div>
+      <p class="note">Торкніться завдання, щоб побачити свою відповідь і правильну.</p>
+    </div>
+    <div class="actions"><button class="btn ghost" id="again">Новий учень</button></div>
+  </section>`;
+  $("#copy").onclick=()=>{
+    const ok=()=>{$("#copied").textContent="Скопійовано";};
+    const fallback=()=>{ const r=document.createRange(); r.selectNodeContents($("#code")); const s=getSelection(); s.removeAllRanges(); s.addRange(r); $("#copied").textContent="Текст виділено — скопіюйте вручну"; };
+    try{ navigator.clipboard.writeText(code).then(ok, fallback); }catch(e){ fallback(); }
+  };
+  $("#resend").onclick=sendResult;
+  showSend();
+  let sure=false;
+  $("#again").onclick=e=>{ if(!sure){ sure=true; e.target.textContent="Точно? Результат на цьому пристрої зникне"; return; } store.clear(); S=null; Q=[]; render(); };
+}
+
+/* ---------- код доступу від учителя (аркуш «Доступ» у таблиці результатів) ---------- */
+let ACCESS = "";
+function renderGate(){
+  $("#bar").hidden=true;
+  app.innerHTML = `
+  <section class="screen stack" style="padding-top:28px">
+    <div class="stack" style="gap:10px">
+      <div class="eyebrow">Інформатика · C++</div>
+      <h1>Основи теорії графів</h1>
+      <p class="muted">Щоб почати тест, введіть код доступу, який дав учитель.</p>
+    </div>
+    <form class="panel stack" id="gateForm" novalidate>
+      <label class="field">Код доступу<input class="text" id="fCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"></label>
+      <p class="warn" id="gateErr" role="alert" hidden></p>
+      <div class="actions"><button class="btn" type="submit" id="gateBtn">Увійти</button></div>
+    </form>
+  </section>`;
+  $("#fCode").focus();
+  $("#gateForm").onsubmit = async e => {
+    e.preventDefault();
+    const code=$("#fCode").value.trim(), err=$("#gateErr"), btn=$("#gateBtn");
+    if(!code){ err.textContent="Введіть код доступу."; err.hidden=false; return; }
+    btn.disabled=true; btn.textContent="Перевіряємо…"; err.hidden=true;
+    let r=null;
+    try{
+      const res=await fetch(`${window.RESULTS_URL}?action=check&test=${encodeURIComponent(TEST_NAME)}&code=${encodeURIComponent(code)}`);
+      r=await res.json();
+    }catch(x){ r=null; }
+    btn.disabled=false; btn.textContent="Увійти";
+    if(r && r.ok){ ACCESS=code; render(); return; }
+    err.textContent = !r ? "Не вдалося перевірити код. Перевірте інтернет і спробуйте ще раз."
+      : r.reason==="closed" ? "Тест зараз закритий. Зачекайте, поки вчитель його відкриє."
+      : "Код доступу невірний.";
+    err.hidden=false; $("#fCode").select();
+  };
+}
+
+/* boot */
+if(!window.RESULTS_URL){ render(); }
+else renderGate();
+})();
+</script>
+
+</body></html>
