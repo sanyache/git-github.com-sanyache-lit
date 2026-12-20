@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пошук входжень підрядка</title>
+<meta name="claude:search" content="Покрокова інтерактивна візуалізація тривіального алгоритму пошуку кількості входжень підрядка в рядок на Python. Підрядок рухається під рядком, збіги символів підсвічуються зеленим, розбіжності — червоним, лічильник рахує знайдені входження. Є кнопки кроку, відтворення, швидкості та прихований код, що відкривається кнопкою «Показати код». Схоже на анімацію наївного алгоритму пошуку зразка (brute-force string matching).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#221f1c);--ink:light-dark(#111,#f1eee9);--mute:light-dark(#5d5852,#a59f97);
+--line:light-dark(#cfcac2,#3a3530);--brick:#c8371e;
+--ok:light-dark(#178a4a,#3ccf7d);--okbg:light-dark(#d3f2de,#163f28);
+--bad:light-dark(#d02a1c,#ff6b5c);--badbg:light-dark(#fde0dc,#4a1b16);
+--cell:light-dark(#f6f4f1,#2c2824);--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+.lead{margin:0;color:var(--mute);max-width:62ch}
+.lead code{font-family:var(--mono);color:var(--ink)}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,32px)}
+.scroll{overflow-x:auto;padding-bottom:6px}
+.track{position:relative;width:max-content;margin:0 auto}
+.row{display:flex}
+.lbl{font-size:14px;color:var(--mute);margin:0 0 6px}
+.idx{display:flex;font:500 13px var(--mono);color:var(--mute)}
+.idx span{width:var(--c);text-align:center}
+.cell{width:var(--c);height:calc(var(--c)*1.15);display:grid;place-items:center;font:700 var(--fs) var(--mono);
+ background:var(--cell);border:1px solid var(--line);margin-right:-1px;transition:background .25s,border-color .25s,color .25s}
+.cell:first-child{border-radius:8px 0 0 8px}.cell:last-child{border-radius:0 8px 8px 0;margin-right:0}
+.win{background:light-dark(#efe9df,#38322b)}
+.cell.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok);position:relative;z-index:1}
+.cell.bad{background:var(--badbg);border-color:var(--bad);color:var(--bad);position:relative;z-index:1}
+.found{display:flex;height:16px;margin-top:4px}
+.found i{width:var(--c);display:block}
+.found i.on{border-bottom:4px solid var(--brick)}
+.subrow{width:max-content;margin-top:14px;transition:transform .4s cubic-bezier(.3,.7,.2,1)}
+.subrow .cell{background:light-dark(#fff,#1b1916);border-width:2px;border-color:var(--ink)}
+.subrow .cell.ok{background:var(--okbg);border-color:var(--ok)}
+.subrow .cell.bad{background:var(--badbg);border-color:var(--bad)}
+.ptr{display:flex;height:24px;font:700 18px var(--mono);color:var(--ink)}
+.tight .idx span:nth-child(even){visibility:hidden}
+.ptr span{width:var(--c);text-align:center}
+.msg{margin:22px 0 0;font-size:clamp(17px,2.2vw,20px);font-weight:500;min-height:3.2em}
+.msg code{font-family:var(--mono);font-size:.92em;padding:1px 6px;border-radius:5px;background:var(--cell)}
+.msg .t{color:var(--ok)}.msg .f{color:var(--bad)}
+.vars{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:16px}
+.var{border-top:2px solid var(--ink);padding-top:6px}
+.var b{display:block;font:700 clamp(24px,4vw,34px)/1.1 var(--mono)}
+.var small{font-size:14px;color:var(--mute)}
+.var.cnt{border-color:var(--brick)}.var.cnt b{color:var(--brick)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:22px}
+button{font:500 16px "Schibsted Grotesk",system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button:hover{background:var(--cell)}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--brick);border-color:var(--brick);color:#fff;min-width:130px}
+button.main:hover{background:#a92d17}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.speed{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);margin-left:auto}
+input[type=range]{accent-color:var(--brick);width:120px;height:44px}
+.prog{height:4px;background:var(--line);border-radius:2px;margin-top:18px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--brick);width:0;transition:width .2s}
+form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+input[type=text]{font:500 16px var(--mono);min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);width:100%}
+.err{color:var(--bad);font-size:15px;margin:8px 0 0;min-height:1em}
+.codebar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.codebox{margin-top:14px;background:#14120f;color:#ece7df;border-radius:14px;overflow:hidden}
+.codebox[hidden]{display:none}
+pre{margin:0;overflow-x:auto;padding:14px 0;font:500 15px/1.6 var(--mono)}
+.ln{display:block;padding:0 18px 0 0;white-space:pre;border-left:4px solid transparent}
+.ln::before{content:attr(data-n);display:inline-block;width:3em;padding-right:1em;text-align:right;color:#6f685f}
+.ln.cur{background:#3a2a1f;border-left-color:var(--brick)}
+.kw{color:#ff9d7a}.fn{color:#8fd3ff}.st{color:#b5c98a}.nm{color:#f2c46d}
+.copy{border-color:var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:14px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:2px solid}
+.legend .g::before{background:var(--okbg);border-color:var(--ok)}
+.legend .r::before{background:var(--badbg);border-color:var(--bad)}
+.legend .w::before{background:var(--cell);border:0;border-bottom:4px solid var(--brick);border-radius:0}
+@media(max-width:640px){.stage{padding:16px 10px;border-radius:12px}.legend{gap:6px 14px}form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form button{grid-column:1/-1}.speed{margin-left:0;width:100%}input[type=range]{flex:1}.ctrl button{flex:1 1 auto}}
+@media(prefers-reduced-motion:reduce){.subrow,.cell,.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Скільки разів підрядок входить у рядок</h1>
+<p class="lead">Тривіальний метод: підрядок <code>sub</code> по черзі прикладають до кожної позиції <code>i</code> рядка <code>s</code> і порівнюють символи один за одним, доки не трапиться розбіжність.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+<section class="stage" aria-label="Візуалізація">
+ <div class="scroll" id="sc">
+  <div class="track" id="track">
+   <p class="lbl">Рядок <b>s</b></p>
+   <div class="idx" id="idx"></div>
+   <div class="row" id="srow"></div>
+   <div class="found" id="found"></div>
+   <div class="subrow" id="subwrap">
+    <div class="row" id="subrow"></div>
+    <div class="ptr" id="ptr"></div>
+   </div>
+   <p class="lbl" style="margin-top:2px">Підрядок <b>sub</b></p>
+  </div>
+ </div>
+ <div class="legend"><span class="g">символи збігаються</span><span class="r">не збігаються → break</span><span class="w">знайдене входження</span></div>
+ <p class="msg" id="msg" aria-live="polite"></p>
+ <div class="vars">
+  <div class="var"><b id="vi">–</b><small>i — позиція в s</small></div>
+  <div class="var"><b id="vj">–</b><small>j — позиція в sub</small></div>
+  <div class="var"><b id="vij">–</b><small>i + j</small></div>
+  <div class="var cnt"><b id="vc">0</b><small>counter</small></div>
+ </div>
+ <div class="prog"><i id="bar"></i></div>
+ <div class="ctrl">
+  <button id="back" aria-label="Крок назад">← Назад</button>
+  <button id="play" class="main">▶ Старт</button>
+  <button id="next" aria-label="Крок вперед">Крок →</button>
+  <button id="reset">Спочатку</button>
+  <label class="speed" for="spd">Швидкість <input type="range" id="spd" min="1" max="5" value="3"></label>
+ </div>
+</section>
+
+<section style="margin-top:22px">
+ <form id="f">
+  <label for="sIn">Рядок s<input type="text" id="sIn" value="aaabcccababcaabcc" maxlength="40" autocomplete="off" spellcheck="false"></label>
+  <label for="subIn">Підрядок sub<input type="text" id="subIn" value="abc" maxlength="12" autocomplete="off" spellcheck="false"></label>
+  <button type="submit">Застосувати</button>
+ </form>
+ <p class="err" id="err"></p>
+</section>
+
+<section style="margin-top:10px">
+ <div class="codebar">
+  <button id="tog" aria-expanded="false" aria-controls="codebox">Показати код</button>
+  <button id="copy" class="copy" hidden>Копіювати</button>
+ </div>
+ <div class="codebox" id="codebox" hidden><pre id="code"></pre></div>
+</section>
+</div></main>
+
+<script>
+{
+const CODE=[
+'"""',
+'Знаходження кількості входжень підрядка. Тривіальний метод',
+'aaabcccababcaabcc',
+'abc    3',
+'"""',
+'s = input()',
+'sub = input()',
+'counter = 0',
+'for i in range(len(s) - len(sub) + 1):',
+'    for j in range(len(sub)):',
+'        if not s[i+j] == sub[j]:',
+'            break',
+'    else:',
+'        counter += 1',
+'print(counter)'];
+const $=id=>document.getElementById(id);
+const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hl=(t,n)=>{
+ if(n<=5)return '<span class="st">'+esc(t)+'</span>';
+ return esc(t).replace(/\b(for|in|if|not|break|else)\b|\b(range|len|input|print)\b|\b(\d+)\b/g,(m,k,f,d)=>k?'<span class="kw">'+k+'</span>':f?'<span class="fn">'+f+'</span>':'<span class="nm">'+d+'</span>');
+};
+$('code').innerHTML=CODE.map((t,i)=>'<span class="ln" data-n="'+(i+1)+'">'+hl(t,i+1)+'</span>').join('');
+const lines=[...document.querySelectorAll('.ln')];
+
+let s='',sub='',steps=[],k=0,timer=null;
+
+function build(){
+ steps=[];let counter=0;const found=[];const m=sub.length;
+ const st=(o)=>steps.push(Object.assign({i:null,j:null,res:[],counter,found:found.slice()},o));
+ st({line:8,msg:'Зчитали <code>s</code> і <code>sub</code>, лічильник <code>counter = 0</code>.'});
+ const last=s.length-m;
+ if(last<0)st({line:9,msg:'<code>range(len(s) - len(sub) + 1)</code> порожній: підрядок довший за рядок.'});
+ for(let i=0;i<=last;i++){
+  st({line:9,i,msg:'Прикладаємо підрядок до позиції <code>i = '+i+'</code>.'});
+  const res=[];let ok=true;
+  for(let j=0;j<m;j++){
+   const a=s[i+j],b=sub[j],eq=a===b;res[j]=eq?'ok':'bad';
+   st({line:11,i,j,res:res.slice(),msg:'<code>s['+(i+j)+'] = \''+esc(a)+'\'</code> і <code>sub['+j+'] = \''+esc(b)+'\'</code> — '+(eq?'<span class="t">збігаються</span>':'<span class="f">різні</span>')+'.'});
+   if(!eq){st({line:12,i,j,res:res.slice(),msg:'Розбіжність — <code>break</code>: далі на цій позиції не перевіряємо.'});ok=false;break}
+  }
+  if(ok){counter++;found.push(i);st({line:14,i,res:res.slice(),msg:'Цикл завершився без <code>break</code>, тож спрацював <code>else</code>: входження на позиції '+i+', <code>counter = '+counter+'</code>.'})}
+ }
+ st({line:15,msg:'<code>print(counter)</code> → <b>'+counter+'</b>'+(found.length?' (позиції: '+found.join(', ')+')':'')+'.',end:true});
+}
+
+function layout(){
+ const n=Math.max(s.length,1);const w=$('sc').clientWidth-4;
+ const c=Math.max(18,Math.min(54,Math.floor(w/n)));
+ const tr=$('track');tr.classList.toggle('tight',c<24);tr.style.setProperty('--c',c+'px');tr.style.setProperty('--fs',Math.max(13,Math.round(c*.5))+'px');
+ render();
+}
+
+function grid(){
+ $('idx').innerHTML=[...s].map((_,i)=>'<span>'+i+'</span>').join('');
+ $('srow').innerHTML=[...s].map(ch=>'<div class="cell">'+esc(ch)+'</div>').join('');
+ $('found').innerHTML=[...s].map(()=>'<i></i>').join('');
+ $('subrow').innerHTML=[...sub].map(ch=>'<div class="cell">'+esc(ch)+'</div>').join('');
+ $('ptr').innerHTML=[...sub].map(()=>'<span></span>').join('');
+}
+
+function render(){
+ const p=steps[k];if(!p)return;
+ const c=parseFloat(getComputedStyle($('track')).getPropertyValue('--c'))||40;
+ const sc=$('srow').children,fc=$('found').children,uc=$('subrow').children,pc=$('ptr').children;
+ const pos=p.i??(p.end&&steps.length>1?Math.max(0,s.length-sub.length):0);
+ for(let x=0;x<sc.length;x++){
+  const r=p.i!=null&&x>=p.i&&x<p.i+sub.length?p.res[x-p.i]:null;
+  sc[x].className='cell'+(r?' '+r:p.i!=null&&x>=p.i&&x<p.i+sub.length?' win':'');
+  fc[x].className=p.found.some(f=>x>=f&&x<f+sub.length)?'on':'';
+ }
+ for(let j=0;j<uc.length;j++){uc[j].className='cell'+(p.res[j]?' '+p.res[j]:'');pc[j].textContent=p.j===j?'↑':''}
+ $('subwrap').style.transform='translateX('+(pos*c)+'px)';
+ $('subwrap').style.opacity=p.i==null&&!p.end?.45:p.end?.35:1;
+ $('msg').innerHTML=p.msg;
+ $('vi').textContent=p.i??'–';$('vj').textContent=p.j??'–';$('vij').textContent=p.i!=null&&p.j!=null?p.i+p.j:'–';$('vc').textContent=p.counter;
+ lines.forEach((l,i)=>l.classList.toggle('cur',i+1===p.line));
+ $('bar').style.width=(steps.length>1?k/(steps.length-1)*100:100)+'%';
+ $('back').disabled=k===0;$('next').disabled=k>=steps.length-1;
+ $('play').textContent=timer?'❚❚ Пауза':k>=steps.length-1?'↻ Ще раз':k===0?'▶ Старт':'▶ Далі';
+ window.claude?.hot?.snapshot?.(()=>({s,sub,k}));
+}
+
+const delay=()=>[1400,1000,700,420,200][$('spd').value-1];
+function stop(){clearTimeout(timer);timer=null}
+function tick(){if(k<steps.length-1){k++;render();timer=setTimeout(tick,delay())}else{stop();render()}}
+function play(){if(timer){stop();render();return}if(k>=steps.length-1)k=0;timer=setTimeout(tick,150);render()}
+function go(d){stop();k=Math.max(0,Math.min(steps.length-1,k+d));render()}
+
+function load(ns,nsub,nk){
+ s=ns;sub=nsub;stop();build();k=Math.min(nk||0,steps.length-1);grid();layout();
+}
+
+$('play').addEventListener('click',play);
+$('next').addEventListener('click',()=>go(1));
+$('back').addEventListener('click',()=>go(-1));
+$('reset').addEventListener('click',()=>{stop();k=0;render()});
+$('f').addEventListener('submit',e=>{
+ e.preventDefault();const a=$('sIn').value,b=$('subIn').value;
+ if(!a||!b){$('err').textContent='Введіть і рядок, і підрядок.';return}
+ $('err').textContent='';load(a,b,0);
+});
+$('tog').addEventListener('click',()=>{
+ const box=$('codebox'),open=box.hidden;box.hidden=!open;$('copy').hidden=!open;
+ $('tog').textContent=open?'Сховати код':'Показати код';$('tog').setAttribute('aria-expanded',open);
+});
+$('copy').addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText(CODE.join('\n'));$('copy').textContent='Скопійовано'}catch{$('copy').textContent='Не вдалося'}
+ setTimeout(()=>$('copy').textContent='Копіювати',1500);
+});
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,button,textarea'))return;
+ if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);else if(e.key===' '){e.preventDefault();play()}
+});
+const ro=new ResizeObserver(layout);ro.observe($('sc'));
+
+const start=d=>{
+ const a=d?.s||$('sIn').value,b=d?.sub||$('subIn').value;
+ $('sIn').value=a;$('subIn').value=b;load(a,b,d?.k|0);
+};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
