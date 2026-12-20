@@ -47,6 +47,13 @@ window.LESSONS = {
       title: "Тест: алгоритми сортування",
       desc: "15 завдань про Bubble sort, Selection sort та Insertion sort: теорія, трасування, код Python, порівняння. Результат одразу на екрані й надсилається вчителю.",
       file: "python/games/sorting-test.html"
+    },
+    {
+      id: "py-substring-count",
+      type: "visual",
+      title: "Скільки разів підрядок входить у рядок",
+      desc: "Тривіальний пошук входжень: підрядок рухається під рядком, збіги й розбіжності символів, break і else у циклі for, лічильник counter. Свої рядок і підрядок, код на Python.",
+      file: "python/visual/substring-count.html"
     }
     // Приклад:
     // { id: "py-bubble", type: "visual", title: "Сортування бульбашкою", desc: "Покрокова робота алгоритму", file: "python/visual/bubble-sort.html" },
