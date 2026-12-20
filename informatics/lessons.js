@@ -145,6 +145,13 @@ window.LESSONS = {
       file: "cpp/visual/floyd-warshall.html"
     },
     {
+      id: "cpp-brackets-stack",
+      type: "visual",
+      title: "Перевірка коректності дужкової послідовності",
+      desc: "Стек для дужок ( ) і [ ]: відкриваючі дужки йдуть у стек, закриваюча забирає з вершини свою пару. Покроково з підсвіткою рядка коду C++, свій рядок і готові приклади.",
+      file: "cpp/visual/brackets-stack.html"
+    },
+    {
       id: "cpp-dp-test",
       type: "game",
       title: "Тест з динамічного програмування",

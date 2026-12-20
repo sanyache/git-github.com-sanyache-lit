@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стек для дужок</title>
+<meta name="claude:search" content="Покрокова візуалізація C++ програми, що перевіряє дужкову послідовність з круглих і квадратних дужок за допомогою стеку. Користувач вводить рядок або обирає приклад, а потім крок за кроком дивиться, як відкриваючі дужки потрапляють у стек, а закриваючі забирають пару. Відповідні пари зеленіють і зникають, невідповідні та залишок у стеку стають червоними. Поруч підсвічується поточний рядок коду.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e8f5ee);--mute:light-dark(#5b6470,#9db3a7);
+--line:light-dark(#dfe5e2,#1f3a2c);--card:light-dark(#f6faf8,#0c1d14);
+--g:#00a862;--gs:light-dark(#eafaf2,#0d3322);--r:#e5383b;--rs:light-dark(#ffe9e9,#3a1213);
+--b:light-dark(#2f6fed,#6f9dff);--bs:light-dark(#e8efff,#14234a);--code:light-dark(#0b0b10,#030a06)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--g);color:#fff}
+h1{font:700 clamp(30px,5vw,48px)/1.05 "Space Grotesk",sans-serif;margin:0 0 8px}
+header p{margin:0;max-width:66ch}
+header a{color:#fff}
+h2{font:700 20px/1.2 "Space Grotesk",sans-serif;margin:0 0 12px}
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:880px){.app{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+label{font-weight:600;display:block;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text]{flex:1 1 200px;font:700 20px "JetBrains Mono",monospace;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px;letter-spacing:2px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+.chip{font:700 15px "JetBrains Mono",monospace;border-width:1px;padding:6px 12px;min-height:44px}
+.chip.ok{border-color:var(--g);color:var(--g)}
+.chip.no{border-color:var(--r);color:var(--r)}
+.presets{margin-top:12px;display:grid;gap:8px}
+.presets span{font-size:14px;color:var(--mute);width:100%}
+.ctl{margin-top:14px;gap:8px}
+.ctl button{flex:1 1 90px}
+.speed{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);margin-top:10px}
+.speed input{flex:1;accent-color:var(--g);min-height:44px}
+.progress{height:6px;background:var(--line);border-radius:3px;margin-top:12px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--g);width:0;transition:width .2s}
+
+.tokens{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 16px;padding-top:22px}
+.tk{position:relative;width:40px;height:48px;display:grid;place-items:center;font:700 24px "JetBrains Mono",monospace;border:2px solid var(--line);border-radius:8px;background:var(--bg);transition:background .25s,border-color .25s,opacity .25s,color .25s}
+.tk small{position:absolute;bottom:-18px;font:400 11px Inter;color:var(--mute)}
+.tk.cur{border-color:var(--b);background:var(--bs);transform:translateY(-4px)}
+.tk.cur::before{content:"ch";position:absolute;top:-24px;font:700 13px Inter;color:var(--b)}
+.tk.in{border-style:dashed;color:var(--mute)}
+.tk.ok{border-color:var(--g);background:var(--g);color:#fff}
+.tk.done{opacity:.22}
+.tk.bad{border-color:var(--r);background:var(--r);color:#fff}
+
+.viz{display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr);gap:16px;margin-top:8px}
+.stackbox{display:flex;flex-direction:column;align-items:center}
+.stack{width:100%;height:340px;border:3px solid var(--ink);border-top:0;border-radius:0 0 14px 14px;display:flex;flex-direction:column-reverse;gap:6px;padding:8px;overflow-y:auto;transition:background .3s,border-color .3s}
+.stack.bad{border-color:var(--r);background:var(--rs)}
+.stack.ok{border-color:var(--g);background:var(--gs)}
+.cap{font-size:14px;color:var(--mute);margin-top:6px;text-align:center}
+.it{flex:none;height:46px;display:flex;align-items:center;justify-content:center;gap:4px;font:700 26px "JetBrains Mono",monospace;border-radius:8px;background:var(--ink);color:var(--bg);position:relative;transition:background .25s}
+.it.new{animation:in .35s ease-out}
+.it.peek{background:var(--b);color:#fff}
+.it.ok{background:var(--g);color:#fff}
+.it.bad{background:var(--r);color:#fff}
+.it.leave{background:var(--g);color:#fff;animation:out .5s ease-in forwards}
+.it .p{animation:in .3s ease-out}
+.it.top::after{content:"вершина";position:absolute;right:calc(100% + 6px);font:600 12px Inter;color:var(--mute);white-space:nowrap}
+.stack .empty{margin:auto;color:var(--mute);font-size:14px;text-align:center}
+@keyframes in{from{opacity:0;transform:translateY(-30px)}}
+@keyframes out{to{opacity:0;transform:scale(.5) translateX(30px)}}
+.vars{display:grid;gap:8px;align-content:start}
+.var{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font:400 15px "JetBrains Mono",monospace}
+.var b{font-weight:700}
+.var b.f{color:var(--r)}.var b.t{color:var(--g)}
+.msg{margin-top:4px;padding:12px 14px;border-radius:10px;background:var(--bs);border-left:5px solid var(--b);min-height:72px}
+.msg.ok{background:var(--gs);border-color:var(--g)}
+.msg.bad{background:var(--rs);border-color:var(--r)}
+.out{font:700 15px "JetBrains Mono",monospace;background:var(--code);color:#cfe9dc;padding:10px 12px;border-radius:10px;min-height:44px}
+.out .ok{color:#3ddc97}.out .bad{color:#ff6b6e}
+
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.codehead h2{margin:0}
+.codehead a{font-size:14px;color:var(--mute)}
+pre{overflow-x:auto;margin:0;background:var(--code);color:#d6e2dc;border-radius:12px;padding:10px 0;font:400 13.5px/1.6 "JetBrains Mono",monospace}
+.ln{display:block;padding:0 14px 0 0;white-space:pre;transition:background .2s}
+.ln::before{content:attr(data-n);display:inline-block;width:3.2em;padding-right:1em;text-align:right;color:#56705f}
+.ln.on{background:#1d4ed8}
+.ln.on::before{color:#fff}
+.ln.on.ok{background:#00804a}.ln.on.bad{background:#b3262a}
+.k{color:#7cc4ff}.s{color:#ffd479}.c{color:#3ddc97}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+@media(max-width:520px){.viz{grid-template-columns:minmax(0,120px) minmax(0,1fr);gap:10px}.stack{height:230px}h1{font-size:28px}.it.top::after{display:none}.tk{width:34px;height:44px;font-size:21px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Перевірка дужок за допомогою стеку</h1>
+<p>Покрокова візуалізація <a href="https://github.com/sanyache/lecture_c/blob/main/stack/stack_for_brackets.cpp">stack_for_brackets.cpp</a>. Відкриваючі дужки йдуть у стек, закриваюча забирає з вершини свою пару.</p>
+</div></header>
+
+<main class="band"><div class="wrap app">
+<section>
+  <div class="panel">
+    <h2>Рядок s</h2>
+    <div class="tokens" id="tokens"></div>
+    <div class="msg" id="msg"></div>
+    <div class="viz">
+      <div class="stackbox">
+        <div class="stack" id="stack"></div>
+        <div class="cap">vector&lt;char&gt; A</div>
+      </div>
+      <div class="vars">
+        <div class="var"><span>ch</span><b id="vCh">—</b></div>
+        <div class="var"><span>current</span><b id="vCur">—</b></div>
+        <div class="var"><span>correct</span><b id="vCor">true</b></div>
+        <div class="var"><span>A.size()</span><b id="vSize">0</b></div>
+        <div class="out" id="out">&gt; </div>
+      </div>
+    </div>
+    <div class="row ctl">
+      <button id="reset">Скинути</button>
+      <button id="back">Назад</button>
+      <button id="step">Крок</button>
+      <button id="play" class="main">Відтворити</button>
+    </div>
+    <div class="speed"><span>Повільно</span><input type="range" id="speed" min="250" max="2000" step="50" value="1100" aria-label="Швидкість" style="direction:rtl"><span>Швидко</span></div>
+    <div class="progress"><i id="bar"></i></div>
+    <div class="legend">
+      <span><i style="background:var(--b)"></i>поточний символ / вершина</span>
+      <span><i style="background:var(--g)"></i>пара знайдена</span>
+      <span><i style="background:var(--r)"></i>помилка</span>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <label for="seq">Рядок s (лише символи ( ) [ ])</label>
+    <div class="row">
+      <input type="text" id="seq" maxlength="30" autocomplete="off" spellcheck="false" inputmode="text" value="([()[]])">
+      <button id="run" class="main">Запустити</button>
+    </div>
+    <div class="presets">
+      <div class="row"><span>Коректні:</span></div>
+      <div class="row" id="pOk"></div>
+      <div class="row"><span>Некоректні:</span></div>
+      <div class="row" id="pNo"></div>
+    </div>
+  </div>
+
+</section>
+
+<section class="panel">
+  <div class="codehead"><h2>Код C++</h2><button id="copy" class="chip">Копіювати</button></div>
+  <pre id="code"></pre>
+</section>
+</div></main>
+
+<script>
+{
+const SRC=`#include<iostream>
+#include<vector>
+
+using namespace std;
+
+
+int main(){
+    vector<char> A;
+    string s;
+    bool correct = true;
+    cin>>s;
+    A.reserve(s.size());
+    for(char ch: s){
+        if(ch == '(' or ch == '[') {
+            A.push_back(ch);
+            continue;
+        }
+        if(!A.empty()){
+            char current = A[A.size()-1];
+            A.pop_back();
+            if(current == '[' and ch != ']' or current == '(' and ch != ')') correct = false;
+        } else  correct = false;
+        if(!correct) break;
+    }
+    cout<<"sequence is "<<(correct and A.empty()? "": "not ")<<"correct";
+    return 0;
+}`;
+const OK=['([()[]])','()[]','[(())]','(()[()])'];
+const NO=['([)]','(()','())','][','[[(]]'];
+const $=i=>document.getElementById(i);
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const hl=t=>esc(t).replace(/(&quot;|"[^"]*")/g,'<span class="s">$1</span>').replace(/('.')/g,'<span class="c">$1</span>')
+  .replace(/\b(int|char|bool|string|vector|for|if|else|continue|break|return|true|using|namespace|and|or)\b/g,'<span class="k">$1</span>');
+$('code').innerHTML=SRC.split('\n').map((l,i)=>`<span class="ln" data-n="${i+1}">${hl(l)||' '}</span>`).join('');
+const chip=(s,c)=>`<button class="chip ${c}" data-s="${s}">${esc(s)}</button>`;
+$('pOk').innerHTML=OK.map(s=>chip(s,'ok')).join('');
+$('pNo').innerHTML=NO.map(s=>chip(s,'no')).join('');
+
+const PAIR={')':'(',']':'['};
+function trace(s){
+  const steps=[],tok=[...s].map(c=>({c,st:''})),A=[];
+  let ch='—',cur='—',correct=true;
+  const snap=(line,msg,kind='',extra={})=>steps.push({line,msg,kind,tok:tok.map(t=>({...t})),A:A.map(x=>({...x})),ch,cur,correct,size:A.filter(x=>!x.gone).length,...extra});
+  snap(11,`cin&gt;&gt;s — зчитали рядок з ${s.length} символів. Стек A порожній, correct = true.`);
+  let i=0;
+  for(;i<tok.length;i++){
+    A.forEach(x=>{x.st=x.st==='new'?'':x.st});
+    for(let k=A.length-1;k>=0;k--)if(A[k].gone)A.splice(k,1);
+    tok.forEach(t=>{if(t.st==='cur')t.st=''});
+    ch=`'${tok[i].c}'`;cur='—';tok[i].st='cur';
+    snap(13,`Беремо наступний символ: ch = ${ch}.`);
+    const c=tok[i].c;
+    if(c==='('||c==='['){
+      tok[i].st='in';A.push({c,st:'new',i});
+      snap(15,`${ch} — відкриваюча дужка. A.push_back(ch): вона потрапляє на вершину стеку. continue.`);
+      continue;
+    }
+    if(A.length){
+      const top=A[A.length-1];cur=`'${top.c}'`;top.st='peek';
+      snap(19,`${ch} — закриваюча. Стек не порожній: current = A[A.size()-1] = ${cur}.`);
+      top.p=c;
+      if(PAIR[c]===top.c){
+        top.st='ok';tok[i].st='ok';tok[top.i].st='ok';
+        snap(21,`A.pop_back(). Пара ${top.c}${c} відповідна — обидві дужки зеленіють.`,'ok');
+        top.st='leave';top.gone=1;tok[i].st='done';tok[top.i].st='done';
+        snap(23,`Пара ${top.c}${c} зникає. correct ще true, тож break не виконується — йдемо далі.`,'ok');
+      }else{
+        top.st='bad';top.popped=1;tok[i].st='bad';tok[top.i].st='bad';correct=false;
+        snap(21,`A.pop_back(). current = ${cur}, а ch = ${ch} — пара не відповідна! correct = false.`,'bad');
+        snap(23,'if(!correct) break — виходимо з циклу.','bad');
+        break;
+      }
+    }else{
+      tok[i].st='bad';correct=false;
+      snap(22,`${ch} — закриваюча, але стек порожній: для неї немає пари. correct = false.`,'bad');
+      snap(23,'if(!correct) break — виходимо з циклу.','bad');
+      break;
+    }
+  }
+  A.forEach(x=>{if(x.st==='new'||x.st==='peek')x.st=''});
+  for(let k=A.length-1;k>=0;k--)if(A[k].gone)A.splice(k,1);
+  tok.forEach(t=>{if(t.st==='cur')t.st=''});
+  const left=A.length,good=correct&&!left;
+  let msg;
+  if(good)msg='Рядок закінчився, стек порожній і correct = true. Послідовність коректна!';
+  else if(correct){A.forEach(x=>x.st='bad');tok.forEach(t=>{if(t.st==='in')t.st='bad'});msg=`Рядок закінчився, але в стеку лишилось ${left} ${left===1?'дужка':left<5?'дужки':'дужок'} без пари. Послідовність некоректна.`}
+  else msg='correct = false, тому послідовність некоректна.';
+  snap(25,msg,good?'ok':'bad',{out:good,stackBad:!good&&correct});
+  return steps;
+}
+
+let steps=[],pos=0,timer=null,cur='';
+function render(){
+  const s=steps[pos];
+  document.querySelectorAll('.ln.on').forEach(e=>e.className='ln');
+  const ln=document.querySelector(`.ln[data-n="${s.line}"]`);
+  ln.className='ln on '+s.kind;
+  const pre=$('code');
+  if(ln.offsetTop<pre.scrollTop||ln.offsetTop>pre.scrollTop+pre.clientHeight-30)pre.scrollTop=ln.offsetTop-60;
+  $('tokens').innerHTML=s.tok.map((t,i)=>`<div class="tk ${t.st}">${esc(t.c)}<small>${i}</small></div>`).join('');
+  const st=$('stack');
+  st.className='stack'+(s.stackBad?' bad':s.out===true?' ok':'');
+  const real=s.A.filter(x=>!x.gone&&!x.popped);
+  st.innerHTML=s.A.length?s.A.map((x,k)=>`<div class="it ${x.st}${k===s.A.length-1&&!x.gone?' top':''}">${esc(x.c)}${x.p?`<span class="p">${esc(x.p)}</span>`:''}</div>`).join('')
+    :`<div class="empty">${s.out===true?'порожній ✓':'порожній'}</div>`;
+  $('msg').innerHTML=s.msg;$('msg').className='msg '+s.kind;
+  $('vCh').textContent=s.ch;$('vCur').textContent=s.cur;
+  $('vCor').textContent=s.correct;$('vCor').className=s.correct?'t':'f';
+  $('vSize').textContent=real.length;
+  $('out').innerHTML='&gt; '+(s.out===undefined?'':`<span class="${s.out?'ok':'bad'}">sequence is ${s.out?'':'not '}correct</span>`);
+  $('bar').style.width=(steps.length>1?pos/(steps.length-1)*100:100)+'%';
+  $('back').disabled=pos===0;$('step').disabled=pos===steps.length-1;
+  if(pos===steps.length-1)stop();
+  save();
+}
+function load(s,p=0){
+  s=[...(s||'')].filter(c=>'()[]'.includes(c)).join('').slice(0,30);
+  if(!s)s='()';
+  cur=s;$('seq').value=s;stop();steps=trace(s);pos=Math.min(p,steps.length-1);render();
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Відтворити'}
+function play(){
+  if(timer)return stop();
+  if(pos===steps.length-1){pos=0;render()}
+  $('play').textContent='Пауза';
+  timer=setInterval(()=>{if(pos<steps.length-1){pos++;render()}else stop()},+$('speed').value);
+}
+function save(){window.claude?.hot?.snapshot?.(()=>({s:cur,pos}))}
+
+$('run').onclick=()=>{load($('seq').value);play()};
+$('seq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('run').click()}});
+$('seq').addEventListener('input',e=>{const v=e.target.value,f=[...v].filter(c=>'()[]'.includes(c)).join('');if(f!==v)e.target.value=f});
+document.querySelector('.presets').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){load(b.dataset.s);play()}});
+$('reset').onclick=()=>{stop();pos=0;render()};
+$('back').onclick=()=>{stop();if(pos>0){pos--;render()}};
+$('step').onclick=()=>{stop();if(pos<steps.length-1){pos++;render()}};
+$('play').onclick=play;
+$('speed').oninput=()=>{if(timer){stop();play()}};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('step').click();else if(e.key==='ArrowLeft')$('back').click();else if(e.key===' '){e.preventDefault();play()}});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(SRC);$('copy').textContent='Скопійовано'}catch{$('copy').textContent='Не вдалося'}setTimeout(()=>$('copy').textContent='Копіювати',1500)};
+
+const start=d=>load(d?.s||'([()[]])',d?.s?d.pos:7);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
