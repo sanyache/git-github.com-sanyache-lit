@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Пошук циклу DFS</title>
+<meta name="claude:search" content="Покрокова візуалізація C++ коду, що шукає цикл в орієнтованому графі обходом у глибину. Вершини змінюють колір: білий, сірий, чорний. Користувач гортає кроки, запускає відтворення, бачить активний рядок коду, стек викликів і масив visited, змінює ребра графа. DFS cycle detection visualizer, algorithm animation, адаптована для телефона.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1a22);--ink:light-dark(#10202b,#eef6fa);--soft:light-dark(#eaf4fa,#1a2b36);--field:light-dark(#7cc8f2,#5aa9d6);--hit:light-dark(#ffe1e4,#5a1826);--red:#c8102e;--pad:max(16px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+.graph{background:var(--field);color:#10202b;padding:calc(12px + env(safe-area-inset-top,0px)) var(--pad) 12px}
+h1{font-size:clamp(18px,5.3vw,24px);line-height:1.1;margin:0 0 8px;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,select{font:500 16px Rubik,system-ui,sans-serif;min-height:44px;border:2px solid #10202b;border-radius:10px;background:#fff;color:#10202b;padding:0 12px;cursor:pointer;touch-action:manipulation}
+.row select{flex:1 1 150px}
+button[aria-pressed=true]{background:#10202b;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+svg{display:block;width:100%;max-height:min(36vh,480px);margin:6px auto;touch-action:manipulation}
+svg text{font:700 17px Rubik,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.e{fill:none;stroke:#10202b;stroke-width:2}.e.hot{stroke-width:5}.e.cyc{stroke:var(--red);stroke-width:5}
+circle,.e{transition:fill .25s,stroke .25s}
+.n{stroke:#10202b;stroke-width:2.5}.cur{fill:none;stroke:#10202b;stroke-width:2.5;stroke-dasharray:5 4}.cur.cyc{stroke:var(--red);stroke-dasharray:none;stroke-width:4}
+.edit g{cursor:pointer}
+.key{display:flex;justify-content:space-between;gap:6px;margin:0;padding:0;list-style:none;font-size:13px;line-height:1.25}
+.key li{display:flex;gap:5px;align-items:center}
+.key i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #10202b;font:700 12px/18px Rubik,sans-serif;text-align:center}
+.info{padding:12px var(--pad) 16px}
+#msg{margin:0 0 8px;min-height:2.9em;font-size:16px}
+#msg.bad{color:light-dark(#a90d27,#ff9aa8);font-weight:500}
+h2{font-size:15px;margin:12px 0 5px;font-weight:500}
+#vis{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;text-align:center;font-size:14px}
+#vis b{display:block;border:2px solid light-dark(#10202b,#8fa9b8);border-radius:6px;line-height:28px;font-family:'JetBrains Mono',monospace}
+#stack,#adj{display:flex;flex-wrap:wrap;gap:5px;font:14px 'JetBrains Mono',monospace;min-height:29px;align-items:center}
+#stack span,#adj span{padding:4px 8px;border-radius:6px;background:var(--soft)}
+#stack span:last-child,#adj .on{background:var(--ink);color:var(--bg)}
+#code{position:relative;font-variant-ligatures:none!important;background:var(--soft);margin-inline:calc(var(--pad)*-1);padding:8px 0;font:13px/1.65 'JetBrains Mono',monospace;height:190px;overflow-y:auto}
+#code div{display:grid;grid-template-columns:34px minmax(0,1fr);white-space:pre-wrap;overflow-wrap:anywhere;padding-right:12px}
+#code div::before{content:attr(data-n);text-align:right;padding-right:10px;opacity:.65}
+#code .on{background:var(--ink);color:var(--bg);font-weight:700}
+#code .gap{height:12px}
+.bar{position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:2px solid var(--ink);padding:8px var(--pad) calc(8px + env(safe-area-inset-bottom,0px))}
+.bar .row{flex-wrap:nowrap}.bar button{flex:1}.bar #play{flex:2;background:#10202b;color:#fff;border-color:light-dark(#10202b,#eef6fa)}
+.bar label{display:flex;align-items:center;gap:10px;font-size:14px;font-variant-numeric:tabular-nums}
+#pos{flex:1;height:36px;accent-color:light-dark(#10202b,#7cc8f2);margin:0}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:100vh;grid-template-rows:1fr auto}.graph{padding:24px 32px}h1{font-size:36px}svg{max-height:62vh}#code{height:min(44vh,560px);margin-inline:0}.key{justify-content:start;gap:20px;font-size:15px}.info{padding:24px 28px 16px}.bar{grid-column:1/3;padding-inline:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main>
+<section class="graph">
+<h1>Пошук циклу в орієнтованому графі</h1>
+<div class="row"><select id="preset" aria-label="Граф"><option value="file">Граф із файлу</option><option value="dag">Без ребра 9→5</option><option value="own" hidden>Власний граф</option></select><button id="edit" aria-pressed="false">Змінити ребра</button></div>
+<svg id="g" viewBox="0 0 365 304" role="group" aria-label="Граф"></svg>
+<ul class="key"><li><i style="background:#fff">0</i>не відвідана</li><li><i style="background:#969da1">1</i>в обробці</li><li><i style="background:#000;color:#fff">2</i>завершена</li></ul>
+</section>
+<section class="info">
+<p id="msg" aria-live="polite"></p>
+<div id="code" tabindex="0" role="region" aria-label="Код dfs_cycle.cpp"></div>
+<h2>visited</h2><div id="vis"></div>
+<h2>Стек викликів</h2><div id="stack"></div>
+<h2 id="adjh">Сусіди</h2><div id="adj"></div>
+</section>
+<div class="bar">
+<label><input id="pos" type="range" min="0" value="0" aria-label="Крок"><span id="num"></span></label>
+<div class="row"><button id="first" aria-label="На початок">⏮︎</button><button id="prev" aria-label="Крок назад">◀︎</button><button id="play">Пуск</button><button id="next" aria-label="Крок уперед">▶︎</button><button id="speed" aria-label="Швидкість">1×</button></div>
+</div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const SRC=`7|bool dfs(const vector<vector<int>> &adj, int start, vector<int> &visited){
+8|    visited[start] = 1;
+10|    for(auto vertex: adj[start]){
+12|        if(visited[vertex] == 0){
+13|            if(dfs(adj, vertex, visited)){
+14|                return true;
+15|            }
+16|        } else if(visited[vertex] == 1){
+17|            return true;
+18|        }
+20|    }
+21|    visited[start] = 2;
+22|    return false;
+23|}
+|
+53|for(int i=0; i<V; i++){
+54|    if(visited[i] == 0){
+55|        if( dfs(adj, i, visited)){
+56|            cout<<"Cycle detected"<<endl;
+57|            return 0;
+58|        }
+59|    }
+60|}
+61|cout<<"No cycle detected"<<endl;
+62|return 0;`;
+const P=[[180,28],[36,165],[334,190],[88,82],[165,274],[180,128],[272,82],[52,264],[118,200],[240,204]],R=20,V=10;
+const FILE=[[0,6],[0,3],[3,1],[3,5],[6,5],[6,2],[5,8],[1,7],[7,4],[4,9],[9,2],[9,5],[8,4]];
+const PRE={file:FILE,dag:FILE.filter(e=>e[0]!==9||e[1]!==5)};
+const FILL=['#fff','#969da1','#000'],INK=['#10202b','#10202b','#fff'],MS=[2200,1300,600],SP=['0,5×','1×','2×'];
+let edges=PRE.file,steps=[],k=0,timer=0,sp=1,edit=false,pick=null;
+
+// Точне відтворення dfs() і циклу main(), із записом кожного кроку
+function trace(){
+  const adj=Array.from({length:V},()=>[]),vis=Array(V).fill(0),st=[],out=[];
+  edges.forEach(([a,b])=>adj[a].push(b));
+  const log=(line,msg,x={})=>out.push({line,msg,vis:[...vis],st:st.map(f=>({...f})),adj,...x});
+  const dfs=s=>{
+    const f={v:s,i:-1};st.push(f);vis[s]=1;
+    log(8,`Зайшли в dfs(${s}). Вершина ${s} стає сірою: вона на поточному шляху.`);
+    for(const u of adj[s]){
+      f.i++;const hot=[s,u];
+      log(10,`Беремо наступного сусіда вершини ${s}: vertex = ${u}.`,{hot});
+      if(vis[u]===0){
+        log(12,`Вершина ${u} біла, ще не відвідана. Умова істинна.`,{hot});
+        log(13,`Рекурсивно викликаємо dfs для вершини ${u}.`,{hot});
+        if(dfs(u)){log(14,`dfs(${u}) повернула true. dfs(${s}) теж повертає true.`,{cyc});st.pop();return true}
+        log(13,`dfs(${u}) повернула false. Продовжуємо перебирати сусідів вершини ${s}.`,{hot});
+      }else{
+        log(12,`Вершина ${u} не біла: visited[${u}] = ${vis[u]}. Перевіряємо другу умову.`,{hot});
+        if(vis[u]===1){
+          const p=st.map(f=>f.v);cyc=[...p.slice(p.indexOf(u)),u];
+          log(16,`Вершина ${u} сіра, тобто лежить на поточному шляху!`,{hot});
+          log(17,`Цикл знайдено: ${cyc.join(' → ')}. Повертаємо true.`,{cyc});st.pop();return true}
+        log(16,`Вершина ${u} чорна, вже завершена. Це не цикл, ідемо далі.`,{hot});
+      }
+    }
+    vis[s]=2;
+    log(21,`Усіх сусідів вершини ${s} перевірено. Вона стає чорною.`);
+    log(22,`dfs(${s}) повертає false: через вершину ${s} циклу немає.`);
+    st.pop();return false;
+  };
+  let cyc=null;
+  log(53,'Старт. Усі вершини білі, visited заповнено нулями.');
+  for(let i=0;i<V;i++){
+    if(vis[i]){log(54,`i = ${i}: вершина вже відвідана, пропускаємо.`);continue}
+    log(54,`i = ${i}: вершина біла, з неї можна почати обхід.`);
+    log(55,`Викликаємо dfs для вершини ${i}.`);
+    if(dfs(i)){
+      const w=vis.flatMap((c,j)=>c?[]:[j]);
+      log(56,`Cycle detected: ${cyc.join(' → ')}.`+(w.length?` Обхід зупинено, тому білими лишилися: ${w.join(', ')}.`:''),{cyc});
+      return out}
+  }
+  log(61,'No cycle detected. Усі вершини чорні, циклів у графі немає.');
+  return out;
+}
+function path(a,b){
+  const [x1,y1]=P[a],[x2,y2]=P[b],dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L;
+  const rev=edges.some(e=>e[0]===b&&e[1]===a);
+  const near=P.some(([x,y],i)=>{if(i===a||i===b)return false;const t=((x-x1)*dx+(y-y1)*dy)/(L*L);return t>0&&t<1&&Math.abs((x-x1)*nx+(y-y1)*ny)<R+4});
+  const h=near?70:rev?28:0,cx=(x1+x2)/2+nx*h,cy=(y1+y2)/2+ny*h;
+  const cut=(x,y,r)=>{const l=Math.hypot(cx-x,cy-y);return `${x+(cx-x)/l*r} ${y+(cy-y)/l*r}`};
+  return `M${cut(x1,y1,R)}Q${cx} ${cy} ${cut(x2,y2,R+4)}`;
+}
+function draw(){
+  const s=steps[k],c=s.cyc||[],inC=(a,b)=>c.some((v,i)=>v===a&&c[i+1]===b),top=s.st.at(-1);
+  const rank=e=>inC(...e)?2:s.hot&&s.hot[0]===e[0]&&s.hot[1]===e[1]?1:0;
+  $('g').innerHTML='<defs>'+[['a','#10202b'],['r','#c8102e']].map(([i,f])=>`<marker id="${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="${f}"/></marker>`).join('')+'</defs>'
+   +[...edges].sort((a,b)=>rank(a)-rank(b)).map(e=>{const r=edit?0:rank(e);return `<path class="e ${['','hot','cyc'][r]}" d="${path(...e)}" marker-end="url(#${r===2?'r':'a'})"/>`}).join('')
+   +P.map(([x,y],i)=>{const v=edit?0:s.vis[i],on=edit?pick===i:c.includes(i)||top&&top.v===i;
+     return `<g data-v="${i}" ${edit?`tabindex="0" role="button" aria-label="Вершина ${i}"`:''}>${on?`<circle class="cur ${!edit&&c.includes(i)?'cyc':''}" cx="${x}" cy="${y}" r="${R+5}"/>`:''}<circle cx="${x}" cy="${y}" r="26" fill="transparent"/><circle class="n" cx="${x}" cy="${y}" r="${R}" fill="${FILL[v]}"/><text x="${x}" y="${y+1}" fill="${INK[v]}">${i}</text></g>`}).join('');
+  $('g').classList.toggle('edit',edit);
+  $('msg').textContent=edit?(pick===null?'Торкніться вершини, з якої виходить ребро.':`Ребро з ${pick}: торкніться кінцевої вершини. Наявне ребро буде видалено, нове додано.`):s.msg;
+  $('msg').className=s.cyc&&!edit?'bad':'';
+  $('vis').innerHTML=s.vis.map((v,i)=>`<div><b style="background:${FILL[v]};color:${INK[v]}">${v}</b>${i}</div>`).join('');
+  $('stack').innerHTML=['main()',...s.st.map(f=>`dfs(${f.v})`)].map(t=>`<span>${t}</span>`).join('');
+  $('adjh').textContent=top?`Сусіди: adj[${top.v}]`:'Сусіди';
+  $('adj').innerHTML=top?(s.adj[top.v].map((u,i)=>`<span class="${i===top.i&&s.line<21?'on':''}">${u}</span>`).join('')||'порожньо'):'dfs не виконується';
+  const box=$('code');box.querySelector('.on')?.classList.remove('on');
+  const l=box.querySelector(`[data-n="${s.line}"]`);l.classList.add('on');
+  box.scrollTop=l.offsetTop-box.clientHeight/2;
+  const n=steps.length-1;$('pos').max=n;$('pos').value=k;$('num').textContent=`${k} / ${n}`;
+  $('prev').disabled=$('first').disabled=edit||!k;$('next').disabled=edit||k===n;$('play').disabled=$('pos').disabled=edit;
+  $('play').textContent=timer?'Пауза':k===n?'Ще раз':'Пуск';
+}
+function stop(){clearInterval(timer);timer=0}
+function run(){stop();timer=setInterval(()=>{k++;if(k>=steps.length-1){k=steps.length-1;stop()}draw()},MS[sp])}
+function go(n){stop();k=Math.max(0,Math.min(steps.length-1,n));draw()}
+function load(e,name){edges=e;steps=trace();$('preset').value=name;go(0)}
+function tap(t){
+  const g=t.closest('[data-v]');if(!edit||!g)return;const v=+g.dataset.v;
+  if(pick===null)pick=v;else if(pick===v)pick=null;else{
+    const has=edges.some(e=>e[0]===pick&&e[1]===v),a=pick;pick=null;
+    load(has?edges.filter(e=>e[0]!==a||e[1]!==v):[...edges,[a,v]],'own')}
+  draw();$('g').querySelector(`[data-v="${v}"]`).focus({preventScroll:true});
+}
+$('code').innerHTML=SRC.split('\n').map(r=>{const i=r.indexOf('|'),n=r.slice(0,i);return n?`<div data-n="${n}"><span>${r.slice(i+1).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</span></div>`:'<div class="gap"></div>'}).join('');
+$('prev').onclick=()=>go(k-1);$('next').onclick=()=>go(k+1);$('first').onclick=()=>go(0);
+$('pos').oninput=e=>go(+e.target.value);
+$('play').onclick=()=>{if(timer)stop();else{k=k===steps.length-1?0:k+1;run()}draw()};
+$('speed').onclick=()=>{sp=(sp+1)%3;$('speed').textContent=SP[sp];if(timer)run()};
+$('preset').onchange=e=>{if(PRE[e.target.value])load(PRE[e.target.value],e.target.value)};
+$('edit').onclick=()=>{edit=!edit;pick=null;$('edit').setAttribute('aria-pressed',edit);$('edit').textContent=edit?'Готово':'Змінити ребра';go(0)};
+$('g').onclick=e=>tap(e.target);
+$('g').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(e.target)}};
+addEventListener('keydown',e=>{if(edit||e.target.matches('input,select'))return;if(e.key==='ArrowRight')go(k+1);if(e.key==='ArrowLeft')go(k-1)});
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({edges,k,name:$('preset').value}));
+const start=d=>{load(d?.edges||PRE.file,d?.name||'file');if(d?.k)go(d.k)};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
