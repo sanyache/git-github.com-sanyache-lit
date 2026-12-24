@@ -152,6 +152,13 @@ window.LESSONS = {
       file: "cpp/visual/brackets-stack.html"
     },
     {
+      id: "cpp-dfs-cycle",
+      type: "visual",
+      title: "Пошук циклу в орієнтованому графі (DFS)",
+      desc: "Обхід у глибину з трьома кольорами вершин: білі, сірі, чорні. Покроково з підсвіткою рядка коду C++, масив visited, стек викликів, сусіди вершини. Можна змінювати ребра графа.",
+      file: "cpp/visual/dfs-cycle.html"
+    },
+    {
       id: "cpp-dp-test",
       type: "game",
       title: "Тест з динамічного програмування",
