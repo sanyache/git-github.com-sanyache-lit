@@ -273,10 +273,10 @@ function buildQuestions(seed){
     explanation:"Потрібні менші підзадачі, їх повторення і база. Рекурсія не обов'язкова: усі програми з уроків написані циклами."});
 
   Q.push({id:"B4", block:"B", type:"bugLine", points:10,
-    text:"Програму запустили з <code>n = 0</code>, і вона аварійно завершилася: вихід за межі масиву. Торкніться рядка, через який це сталося.",
-    code:["int n;","cin>>n;","vector<int> stair (n+1, 0);","stair[0] = 1;","stair[1] = 1;","for(int i=2; i<=n; i++){","    stair[i] += stair[i-1] + stair[i-2];","}","cout<<stair[n];"],
-    answer:5,
-    explanation:"Для n = 0 вектор має лише один елемент, тому stair[1] не існує. Виправлення: if (n >= 1) stair[1] = 1;"});
+    text:"Програма має вивести кількість способів піднятися на <code>n</code> сходинок. Для <code>n = 5</code> правильна відповідь 8, але програма виводить 0. Торкніться рядка з помилкою.",
+    code:["int n;","cin>>n;","vector<int> stair (n+1, 0);","stair[0] = 1;","stair[1] = 1;","for(int i=2; i<n; i++){","    stair[i] += stair[i-1] + stair[i-2];","}","cout<<stair[n];"],
+    answer:6,
+    explanation:"Умова циклу i < n зупиняє його на i = n-1, тож stair[n] так і лишається 0. Виправлення: for(int i=2; i<=n; i++)."});
 
   // C — grasshopper
   const H = genHopper(r);
