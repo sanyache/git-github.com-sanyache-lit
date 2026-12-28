@@ -159,6 +159,13 @@ window.LESSONS = {
       file: "cpp/visual/dfs-cycle.html"
     },
     {
+      id: "cpp-queue-array",
+      type: "visual",
+      title: "Реалізація черги на масиві",
+      desc: "Черга в їдальні: масив q з індексами head і tail. Учні стають у кінець черги й виходять з початку, покроково з підсвіткою рядка коду C++, змінними та виводом. Свої вхідні дані.",
+      file: "cpp/visual/queue-array.html"
+    },
+    {
       id: "cpp-dp-test",
       type: "game",
       title: "Тест з динамічного програмування",

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Черга в їдальні</title>
+<meta name="claude:search" content="Покрокова візуалізація програми на C++, що реалізує чергу (queue) на звичайному масиві з індексами head і tail. Учні стоять по пиріжки, а сторінка підсвічує рядок коду, масив q, змінні та вивід. Можна крокувати вперед і назад, запускати автоматично, змінювати швидкість і вхідні дані. Queue visualizer, algorithm animation, code tracer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1a22);--ink:light-dark(#10202b,#eef6fa);--soft:light-dark(#4a6070,#9db8c8);--stage:#369ed8;--floor:#2a84b8;--red:light-dark(#c8102e,#ff8a9b);--onred:light-dark(#fff,#10202b);--line:light-dark(#cfe0ea,#2b4352);--code:light-dark(#eaf4fa,#1a2b36);--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+header,main,.data{padding-inline:max(16px,calc((100vw - 1160px)/2))}
+header{background:var(--stage);color:#10202b;padding-top:18px;overflow:hidden}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0 0 6px}
+h2{font-size:20px;line-height:1.2;margin:0 0 8px}
+p{margin:0;max-width:68ch}
+#scene{position:relative;height:140px;margin-top:4px}
+.floor{position:absolute;inset:auto -100vw 0;height:26px;background:var(--floor)}
+.counter{position:absolute;left:0;bottom:10px;width:64px}
+.kid{position:absolute;left:0;bottom:12px;width:46px;transition:transform .45s ease,opacity .45s}
+.kid svg,.counter svg{display:block;width:100%;height:auto}
+.pies{display:flex;flex-wrap:wrap-reverse;justify-content:center;gap:1px;margin-bottom:3px}
+.pies i{width:11px;height:11px;border-radius:50%;background:#b3123b;border:2.5px solid #c9772b;outline:1px solid #7a3f0e}
+main{display:flex;flex-direction:column;gap:12px;padding-block:14px}
+#cells{display:flex;overflow-x:auto;padding-bottom:4px}
+.c{flex:1 0 39px;max-width:58px;text-align:center;font:13px/1.3 var(--mono)}
+.c b{display:grid;place-items:center;height:40px;margin:2px -1px 2px 0;border:2px solid var(--line);font-size:18px}
+.c.in b{background:var(--stage);color:#10202b;border-color:var(--ink);position:relative}
+.c.old b{color:var(--soft);text-decoration:line-through;font-weight:400}
+.c span{color:var(--soft)}
+.c em{display:block;font-style:normal;font-weight:700;height:17px;color:var(--red)}
+.c em.t{color:var(--ink)}
+#msg{min-height:3.1em;margin-top:6px;font-size:17px;font-weight:500}
+#vars{display:flex;flex-wrap:wrap;gap:4px 18px;font:15px/1.6 var(--mono);margin-top:6px}
+#vars b{color:var(--red)}
+#code{position:relative;margin:0;padding:10px 0;background:var(--code);color:var(--ink);font:13px/1.55 var(--mono);overflow:auto;border-radius:10px;height:184px}
+#code div{padding:0 12px;white-space:pre;width:max-content;min-width:100%}
+#code div::before{content:attr(data-n);display:inline-block;width:2ch;margin-right:12px;text-align:right;opacity:.6}
+#code .on{background:var(--ink);color:var(--bg);font-weight:700}
+.ctl{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:8px 0;border-top:2px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.ctl .row{flex-wrap:nowrap}
+button,input[type=text]{min-height:46px;border-radius:10px;border:2px solid var(--ink);background:none;color:inherit;font:500 16px Rubik,system-ui,sans-serif;padding:0 12px}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+.ctl button{flex:1}
+.ctl #play{background:#10202b;border-color:light-dark(#10202b,#eef6fa);color:#fff}
+.ctl #play{flex:2}
+button svg{width:20px;height:20px;fill:currentColor;vertical-align:middle}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.seek{display:flex;gap:10px;align-items:center;font-size:14px}
+.seek input{flex:1;height:32px;margin:0;accent-color:light-dark(#10202b,#369ed8)}
+#count{font-variant-numeric:tabular-nums;white-space:nowrap}
+.data{background:var(--stage);color:#10202b;padding-block:24px 32px;display:grid;gap:12px}
+.data button{border-color:#10202b}
+.data input{background:#fff;color:#10202b;border-color:#10202b;flex:1 1 150px;max-width:280px}
+#err{font-weight:500;min-height:1.5em}
+#go{background:#10202b;border-color:#10202b;color:#fff}
+.data :focus-visible{outline-color:#10202b}
+@media(min-width:700px){
+#scene{height:200px}.pies i{width:15px;height:15px}.kid{width:58px}.counter{width:92px}
+main{display:grid;grid-template:"side code" auto "ctl code" 1fr/minmax(0,1fr) minmax(0,1fr);gap:16px 28px;padding-block:22px}
+.side{grid-area:side}.codebox{grid-area:code}.ctl{grid-area:ctl;align-self:start;position:static}
+#code{height:auto}}
+@media(prefers-reduced-motion:reduce){.kid{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Черга в їдальні</h1>
+<p>За один підхід купують один пиріжок. Хто хоче ще, стає в кінець черги.</p>
+<p><b>Виведіть номери учнів у тому порядку, в якому вони підуть додому.</b></p>
+<div id="scene" role="img" aria-label="Учні в черзі до буфета"><div class="floor"></div>
+<div class="counter"><svg viewBox="0 0 92 100"><path d="M0 40h84v60H0z" fill="#b3123b"/><path d="M66 40h18v60H66z" fill="#850a29"/><path d="M0 34h92v10H0z" fill="#fff"/><path d="M8 34a17 17 0 0 1 34 0z" fill="#c9772b"/><path d="M46 34a15 15 0 0 1 30 0z" fill="#c9772b"/><path d="M17 25l16 5M54 26l14 4" stroke="#7a3f0e" stroke-width="3"/><text x="33" y="78" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="700" font-size="17" fill="#fff">Буфет</text></svg></div></div>
+</header>
+<main>
+<section class="side">
+<h2>Масив q</h2>
+<div id="cells" tabindex="0" aria-label="Комірки масиву q"></div>
+<p id="msg" aria-live="polite"></p>
+<div id="vars"></div>
+</section>
+<section class="codebox"><div id="code" tabindex="0" aria-label="Код програми"></div></section>
+<section class="ctl" aria-label="Керування">
+<div class="seek"><input type="range" id="seek" min="0" value="0" aria-label="Крок програми"><span id="count"></span></div>
+<div class="row">
+<button id="reset" aria-label="На початок"><svg viewBox="0 0 20 20"><path d="M2 3h3v14H2zM18 3v14L6 10z"/></svg></button>
+<button id="prev" aria-label="Крок назад"><svg viewBox="0 0 20 20"><path d="M15 3v14L4 10z"/></svg></button>
+<button id="play">Пуск</button>
+<button id="next" aria-label="Крок уперед"><svg viewBox="0 0 20 20"><path d="M5 3v14l11-7z"/></svg></button>
+<button id="speed" aria-label="Швидкість">1×</button>
+</div>
+</section>
+</main>
+<section class="data">
+<h2>Свої дані</h2>
+<p><label for="inp">Скільки пиріжків хоче кожен учень: від 1 до 6 чисел через пропуск, кожне від 1 до 5.</label></p>
+<form class="row" id="form"><input type="text" id="inp" inputmode="text" autocomplete="off" value="2 1 3 1"><button id="go">Застосувати</button></form>
+<div class="row" id="pre"></div>
+<p id="err" role="status"></p>
+</section>
+<script>
+{
+const $=i=>document.getElementById(i);
+const CODE=`#include <iostream>
+using namespace std;
+
+int q[1000];
+int head = 0;
+int tail = 0;
+int a[101];
+
+int main() {
+  int n;
+  cin >> n;
+  for (int i = 1; i <= n; i++) {
+    cin >> a[i];
+    q[tail++] = i;
+  }
+
+  while (head < tail) {
+    int x = q[head++];
+    a[x]--;
+    if (a[x] == 0)
+      cout << x << " ";
+    else
+      q[tail++] = x;
+  }
+  return 0;
+}`.split('\n');
+const SHIRTS=['#1767b0','#d9480f','#6a2fa0','#0b7a75','#c2185b','#33415c'];
+const HAIR=['#3b1d0f','#8a4b16','#1c1c22','#b5651d','#4a2512','#2a2a2a'];
+const PRESETS=['2 1 3 1','1 1 1','3 2 1','5'];
+const SPEEDS=[1,2,.5];
+let arr=[2,1,3,1],steps=[],pos=0,timer=0,sp=0;
+
+// Виконує програму наперед і запам'ятовує стан після кожного кроку
+function trace(d){
+  const s={n:null,a:[],q:[],head:0,tail:0,x:null,at:0,out:[]},r=[];
+  const add=(lines,msg)=>r.push({...s,a:[...s.a],q:[...s.q],out:[...s.out],lines,msg});
+  add([4,5,6,7],'Черга порожня: head і tail дорівнюють 0.');
+  s.n=d.length;add([11],`Прочитали кількість учнів: n = ${s.n}.`);
+  d.forEach((v,k)=>{const i=k+1;
+    s.a[i]=v;add([12,13],`Учень ${i} хоче пиріжків: ${v}.`);
+    s.q[s.tail++]=i;add([14],`Учень ${i} стає в чергу: записали ${i} у q[${s.tail-1}], tail зсунувся на ${s.tail}.`)});
+  while(true){
+    const go=s.head<s.tail;
+    add([17],go?`${s.head} < ${s.tail}, отже черга не порожня. Продовжуємо.`:`head = tail = ${s.tail}, черга порожня. Цикл завершено.`);
+    if(!go)break;
+    const x=s.x=s.at=s.q[s.head++];
+    add([18],`Беремо першого: x = ${x}. head зсунувся на ${s.head}.`);
+    s.a[x]--;add([19],`Учень ${x} купує пиріжок. Ще потрібно: ${s.a[x]}.`);
+    if(s.a[x]===0){add([20],`a[${x}] дорівнює 0: учень ${x} отримав усе.`);
+      s.out.push(x);s.at=0;add([21],`Учень ${x} іде додому. Виводимо ${x}.`)}
+    else{add([20,22],`a[${x}] не дорівнює 0: учень ${x} хоче ще.`);
+      s.q[s.tail++]=x;s.at=0;add([23],`Учень ${x} знову в кінці черги: записали ${x} у q[${s.tail-1}], tail зсунувся на ${s.tail}.`)}
+  }
+  add([25],`Кінець програми. Відповідь: ${s.out.join(' ')}.`);
+  return r;
+}
+const kid=i=>`<div class="kid" id="k${i}"><div class="pies"></div><svg viewBox="0 0 58 92"><path d="M18 66h9v24H16zM31 66h9l2 24H31z" fill="#2b2440"/><path d="M12 42q17-9 34 0l3 30H9z" fill="${SHIRTS[i-1]}"/><path d="M38 39q5 1 8 3l3 30H38z" fill="#000" opacity=".18"/><circle cx="29" cy="23" r="15" fill="#f3c19d"/><path d="M13 23Q12 5 29 5t16 18q-7-3-10-9-8 8-22 9z" fill="${HAIR[i-1]}"/><circle cx="23" cy="26" r="1.8"/><circle cx="34" cy="26" r="1.8"/><path d="M24 31q5 4 9 0" fill="none" stroke="#7a2d20" stroke-width="2"/><text x="28" y="65" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="700" font-size="22" fill="#fff">${i}</text></svg></div>`;
+
+function draw(){
+  const s=steps[pos],total=arr.reduce((x,y)=>x+y,0);
+  // сцена
+  const W=$('scene').clientWidth,kw=$('k1').offsetWidth,c0=document.querySelector('.counter').offsetWidth+4;
+  const gap=Math.min(W>680?kw*2.2:kw+14,(W-c0-kw-10)/arr.length);
+  const line=s.q.slice(s.head,s.tail);
+  arr.forEach((_,k)=>{const i=k+1,e=$('k'+i),j=line.indexOf(i);
+    const here=s.at===i||j>=0,slot=s.at===i?0:j+1;
+    e.style.transform=`translateX(${here?c0+slot*gap+(slot?10:0):W-kw}px)`;
+    e.style.opacity=here?1:0;
+    e.firstChild.innerHTML='<i></i>'.repeat(s.a[i]||0)});
+  // масив
+  $('cells').innerHTML=Array.from({length:total+1},(_,k)=>{
+    const cl=k<s.head?'old':k<s.tail?'in':'';
+    return `<div class="c ${cl}"><span>${k}</span><b>${s.q[k]??''}</b><em>${k===s.head?'head':''}</em><em class="t">${k===s.tail?'tail':''}</em></div>`}).join('');
+  const box=$('cells'),cell=box.children[s.head];
+  box.scrollLeft=cell.offsetLeft-box.offsetLeft-cell.offsetWidth;
+  $('msg').textContent=s.msg;
+  $('vars').innerHTML=[['head',s.head],['tail',s.tail],['x',s.x??'–'],['a',s.a.slice(1).join(' ')||'–'],['Вивід:',s.out.join(' ')||'–']]
+    .map(([k,v])=>`<span>${k}${k.endsWith(':')?'':' ='} <b>${v}</b></span>`).join('');
+  // код
+  [...$('code').children].forEach((e,k)=>e.classList.toggle('on',s.lines.includes(k+1)));
+  const cb=$('code'),on=cb.querySelector('.on');
+  cb.scrollTop=on.offsetTop-cb.clientHeight/2+on.offsetHeight;
+  $('seek').max=steps.length-1;$('seek').value=pos;
+  $('count').textContent=`${pos+1} з ${steps.length}`;
+  $('prev').disabled=$('reset').disabled=pos===0;
+  $('next').disabled=pos===steps.length-1;
+}
+function stop(){clearInterval(timer);timer=0;$('play').textContent=pos===steps.length-1?'Ще раз':'Пуск'}
+function to(p){pos=Math.max(0,Math.min(steps.length-1,p));draw();if(pos===steps.length-1||!timer)stop()}
+function run(){clearInterval(timer);timer=setInterval(()=>to(pos+1),1500/SPEEDS[sp]);$('play').textContent='Пауза'}
+function toggle(){if(timer)return stop();if(pos===steps.length-1)to(0);run()}
+function load(d,p=0){
+  clearInterval(timer);timer=0;arr=d;steps=trace(d);
+  document.querySelectorAll('.kid').forEach(e=>e.remove());
+  $('scene').insertAdjacentHTML('beforeend',d.map((_,k)=>kid(k+1)).join(''));
+  to(p);
+}
+function apply(){
+  const d=$('inp').value.trim().split(/[\s,;]+/).map(Number);
+  if(d.length>6||d.some(v=>!Number.isInteger(v)||v<1||v>5)){$('err').textContent='Потрібно від 1 до 6 цілих чисел, кожне від 1 до 5.';return}
+  $('err').textContent='';load(d);scrollTo({top:0});
+}
+$('code').innerHTML=CODE.map((l,k)=>`<div data-n="${k+1}">${l.replace(/&/g,'&amp;').replace(/</g,'&lt;')||' '}</div>`).join('');
+$('pre').innerHTML=PRESETS.map(p=>`<button type="button" data-p="${p}">${p}</button>`).join('');
+$('pre').onclick=e=>{const p=e.target.dataset.p;if(p){$('inp').value=p;apply()}};
+$('form').onsubmit=e=>{e.preventDefault();apply()};
+$('play').onclick=toggle;
+$('next').onclick=()=>{stop();to(pos+1)};
+$('prev').onclick=()=>{stop();to(pos-1)};
+$('reset').onclick=()=>{stop();to(0)};
+$('seek').oninput=e=>{stop();to(+e.target.value)};
+$('speed').onclick=()=>{sp=(sp+1)%3;$('speed').textContent=String(SPEEDS[sp]).replace('.',',')+'×';if(timer)run()};
+addEventListener('keydown',e=>{
+  if(e.target.matches('input,button,#cells,#code'))return;
+  if(e.key==='ArrowRight')$('next').click();
+  else if(e.key==='ArrowLeft')$('prev').click();
+  else if(e.key===' '){e.preventDefault();toggle()}});
+const start=d=>{if(d.text!=null)$('inp').value=d.text;load(d.arr||arr,d.pos??12)};
+const ro=new ResizeObserver(()=>steps.length&&draw());ro.observe($('scene'));ro.observe($('code'));
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({arr,pos,text:$('inp').value}));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
